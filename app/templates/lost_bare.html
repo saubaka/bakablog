@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/site.css') }}?v={{ version }}">
 </head>
 <body class="site">
-<div class="orbs" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="orbs" aria-hidden="true"></div>
 <main id="view" class="wrap" data-page="lost">
 {% set again = request.full_path.rstrip('?') %}{% include '_lost.html' %}
 </main>

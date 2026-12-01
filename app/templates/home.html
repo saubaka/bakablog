@@ -39,7 +39,6 @@
   </section>
 {%- elif b.type == 'hero' %}
   <section class="hero hero--{{ cfg.align }} hero--{{ cfg.bg }}">
-    {% if cfg.bg == 'glow' %}<div class="blobs" aria-hidden="true"><i class="blob"></i><i class="blob"></i><i class="blob"></i></div><div class="glow" aria-hidden="true"></div>{% endif %}
     {% if cfg.bg == 'image' and cfg.bg_media %}{% set m = media_get(cfg.bg_media) %}{% if m %}<div class="hero__img art" aria-hidden="true"><img src="{{ m.url }}" alt=""></div>{% endif %}{% endif %}
     {{ name_h1(cfg) }}
     {% if cfg.tagline %}<p class="tagline" data-in>{{ cfg.tagline }}</p>{% endif %}

@@ -13,8 +13,7 @@
 <script src="{{ url_for('static', filename='js/theme.js') }}?v={{ version }}"></script>
 </head>
 <body class="gate{% if error %} gate--again{% endif %}">
-<div class="orbs" aria-hidden="true"><i></i><i></i><i></i></div>
-<div class="blobs" aria-hidden="true"><i class="blob"></i><i class="blob"></i><i class="blob"></i></div>
+<div class="orbs" aria-hidden="true"></div>
 <main class="gate__box">
   <a class="gate__mark" href="/" aria-label="回到首页"><span class="mark">{{ logo() }}</span></a>
   <h1>{{ '登录' if mode == 'login' else '创建管理员' }}</h1>

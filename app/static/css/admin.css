@@ -680,18 +680,16 @@
 
   /* login and first-run setup */
   body.gate { min-height: 100vh; display: grid; place-items: center; padding: 24px; overflow: hidden; }
-  .gate .blobs { position: fixed; inset: -10vh -10vw; z-index: 0; }
   .gate__box { position: relative; z-index: 1; width: min(380px, 100%); display: grid; gap: 18px; padding: 30px 28px 28px; border-radius: 30px; background: color-mix(in srgb, var(--surface) 88%, transparent); border: 1px solid var(--line); box-shadow: var(--float); backdrop-filter: blur(12px); }
-  /* the way in, like the pages of the site: the light comes up, the card rises, the mark pops and its dot drops in, then
+  /* the way in, like the pages of the site: the card rises, the mark pops and its dot drops in, then
      the title, each field and the button rise one after another (70 ms apart). The blur is its own animation (rise-f),
      so the rest runs on the compositor. Shown again after a wrong password, only the form shakes */
-  .gate .orbs, .gate .blobs { animation: fade-in 1.2s var(--ease-out) backwards; }
   .gate__box { animation: rise .8s var(--ease-out) backwards, rise-f .8s var(--ease-out) backwards; }
   .gate__mark .mark { animation: pop-in var(--t-bouncy) var(--spring-bouncy) 180ms backwards; }
   .gate__mark .logo__dot { transform-box: fill-box; transform-origin: center; animation: dot-drop .9s var(--spring-bouncy) 560ms backwards; }
   .gate h1 { animation: rise .8s var(--ease-out) 260ms backwards, rise-f .8s var(--ease-out) 260ms backwards; }
   .gate .fs > [style*="--k"] { animation: rise .8s var(--ease-out) calc(340ms + var(--k) * 70ms) backwards, rise-f .8s var(--ease-out) calc(340ms + var(--k) * 70ms) backwards; }
-  .gate--again .orbs, .gate--again .blobs, .gate--again .gate__box, .gate--again .gate__mark .mark, .gate--again .gate__mark .logo__dot, .gate--again h1, .gate--again .fs > [style*="--k"] { animation: none; }
+  .gate--again .gate__box, .gate--again .gate__mark .mark, .gate--again .gate__mark .logo__dot, .gate--again h1, .gate--again .fs > [style*="--k"] { animation: none; }
   /* transform, not translate / scale: the dot is an SVG element */
   @keyframes dot-drop { from { opacity: 0; transform: translateY(-7px) scale(.4); } }
   .gate__mark .mark { width: 52px; height: 52px; transition: transform var(--t-bouncy) var(--spring-bouncy); }
@@ -827,9 +825,12 @@
   .eb.fig-wrap { z-index: 2; width: var(--w); }
   .eb.img.sel { z-index: 5; }
   .eb.fig-wrap > figure { width: 100%; }
-  .eb.fig-wrap.fig-l { float: left; margin: .3em 1.5em .6em 0; }
-  .eb.fig-wrap.fig-r { float: right; margin: .3em 0 .6em 1.5em; }
-  .eb.fig-wrap + .eb { margin-top: 0; }
+  /* as on the site (site.css, .fig--wrap): the usual gap above a wrapped picture and above the text beside it */
+  .eb.fig-wrap { --gap: 1.05em; }
+  .eb.fig-wrap:first-child { --gap: 0em; }
+  .eb.fig-wrap.fig-l { float: left; margin: calc(var(--gap) + .3em) 1.5em .6em 0; }
+  .eb.fig-wrap.fig-r { float: right; margin: calc(var(--gap) + .3em) 0 .6em 1.5em; }
+  .eb.fig-wrap:first-child + .eb { margin-top: 0; }
   .eb.fig-wide > figure { width: calc(100% + 112px); margin-inline: -56px; }
   .prose > .eb:is(.h2, .h3, .code, .table, .gallery, .divider, .fold, .video, .img:not(.fig-wrap)) { clear: both; }
   .itb { position: absolute; z-index: 6; left: 50%; bottom: calc(100% + 10px); transform: translate(calc(-50% + var(--sx, 0px)), 0); display: flex; gap: 4px; padding: 5px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--float); white-space: nowrap; }
@@ -906,7 +907,8 @@
     .itb { position: fixed; z-index: 58; left: 50%; right: auto; top: auto; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100vw - 24px); white-space: normal; }
     .itb button { min-width: 36px; height: 36px; }
     .eb.fig-wide > figure { width: 100%; margin-inline: 0; }
-    .eb.fig-wrap.fig-l, .eb.fig-wrap.fig-r { float: none; width: auto; margin: 0; }
+    .eb.fig-wrap.fig-l, .eb.fig-wrap.fig-r { float: none; width: auto; margin: var(--gap) 0 0; }
+    .eb.fig-wrap:first-child + .eb { margin-top: 1.05em; }
     .eb.fig-wrap > figure { width: max(var(--w), 64%); }
     .eb.fig-wrap.fig-r > figure { margin-left: auto; }
     .gal-tools, .tbl-tools { opacity: 1; flex-wrap: wrap; }

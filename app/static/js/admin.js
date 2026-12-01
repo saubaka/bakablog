@@ -2162,7 +2162,7 @@
       f = `
       <div class="f"><label for="h-name">站名</label><input class="fld" id="h-name" data-k="name" value="${esc(H.name)}" maxlength="30"></div>
       <div class="f"><label for="h-tag">一句话</label><input class="fld" id="h-tag" data-k="tagline" value="${esc(H.tagline)}" maxlength="80"></div>
-      <div class="f"><span class="lb">背景</span>${sgHTML('bg', [['glow', '光晕'], ['plain', '纯色'], ['image', '图片'], ['cover', '大封面']], H.bg)}</div>
+      <div class="f"><span class="lb">背景</span>${sgHTML('bg', [['plain', '纯色'], ['image', '图片'], ['cover', '大封面']], H.bg)}</div>
       ${H.bg === 'image' || H.bg === 'cover' ? `<div class="f"><span class="lb">${H.bg === 'cover' ? '封面图' : '背景图'}</span><div class="cover-pick" id="bg-pick">${hs.data.bg_media ? `<div class="art pic">${bgThumb(hs.data.bg_media, H.bg === 'cover' ? (H.cover || {}).crop : null)}</div>` : '<div class="cover-pick__none">' + icon('image') + '</div>'}<div class="og-tools">${hs.data.bg_media && H.bg === 'cover' ? `<button class="ibtn" type="button" data-act="bg-crop" aria-label="显示范围" aria-pressed="${!!(H.cover || {}).crop}">${icon('crop')}</button>` : ''}${hs.data.bg_media ? `<button class="ibtn" type="button" data-act="bg-x" aria-label="移除">${icon('x')}</button>` : ''}<button class="ibtn" type="button" data-act="bg-lib" aria-label="选择图片">${icon('media')}</button></div></div></div>` : ''}
       ${H.bg === 'cover' ? coverInsp(H.cover || {}) : ''}
       <div class="insp-sub">
@@ -2377,7 +2377,7 @@
     const h = new Date().getHours()
     return h < 6 ? '凌晨好' : h < 9 ? '早上好' : h < 12 ? '上午好' : h < 14 ? '中午好' : h < 18 ? '下午好' : '晚上好'
   }
-  const BG_LABEL = { cover: '大封面', image: '图片背景', glow: '柔光背景', plain: '纯色背景' }
+  const BG_LABEL = { cover: '大封面', image: '图片背景', plain: '纯色背景' }
   async function pageDashboard() {
     const d = await api('GET', '/dashboard')
     return () => {

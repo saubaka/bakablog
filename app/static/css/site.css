@@ -60,7 +60,7 @@
     --glass: rgba(255, 255, 255, .64); --glass-hi: rgba(255, 255, 255, .86); --glass-line: rgba(255, 255, 255, .8); --glass-card: rgba(255, 255, 255, .76);
     --shadow-1: 0 1px 2px rgba(var(--shade), .06), 0 8px 24px rgba(var(--shade), .08);
     --float: 0 2px 6px rgba(var(--shade), .08), 0 18px 44px rgba(var(--shade), .14);
-    --orb: .55; --bad-ink: #C9718F;
+    --bad-ink: #C9718F;
   }
 
   :root { color-scheme: light; }
@@ -69,19 +69,11 @@
 @layer base {
   html, body { overflow-x: clip; }
   body { min-height: 100vh; background: var(--bg); color: var(--ink); font: 16px/1.75 var(--font-body); -webkit-font-smoothing: antialiased; }
-  /* soft colour drifting behind every page, over a gradient fixed to the screen. The gradient used to run down the whole
-     page: leaving a long post read to the end for the top of another page, the background jumped from its bottom colour
-     to its top one in a single frame */
-  .orbs { position: fixed; z-index: -1; inset: 0; overflow: hidden; pointer-events: none; background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg) 40%, var(--bg-2) 100%); }
-  /* the drift is the ease-out curve taken in 60 steps of at most half a pixel: on a blob blurred by 60px that is below one
-     colour level, so it looks the same as a smooth drift, but the page is redrawn ~10 times a second instead of every frame
-     (every redraw also recomputes the blur behind all the glass above it) */
-  .orbs i { position: absolute; border-radius: 50%; filter: blur(60px); opacity: var(--orb); animation: orb 18s var(--orb-ease) infinite alternate;
-    --orb-ease: linear(0 0%, 0 0.368%, .0167 0.368%, .0167 0.739%, .0333 0.739%, .0333 1.112%, .0500 1.112%, .0500 1.489%, .0667 1.489%, .0667 1.868%, .0833 1.868%, .0833 2.252%, .1000 2.252%, .1000 2.638%, .1167 2.638%, .1167 3.028%, .1333 3.028%, .1333 3.422%, .1500 3.422%, .1500 3.820%, .1667 3.820%, .1667 4.222%, .1833 4.222%, .1833 4.629%, .2000 4.629%, .2000 5.041%, .2167 5.041%, .2167 5.457%, .2333 5.457%, .2333 5.879%, .2500 5.879%, .2500 6.306%, .2667 6.306%, .2667 6.739%, .2833 6.739%, .2833 7.178%, .3000 7.178%, .3000 7.624%, .3167 7.624%, .3167 8.077%, .3333 8.077%, .3333 8.538%, .3500 8.538%, .3500 9.006%, .3667 9.006%, .3667 9.482%, .3833 9.482%, .3833 9.968%, .4000 9.968%, .4000 10.463%, .4167 10.463%, .4167 10.968%, .4333 10.968%, .4333 11.483%, .4500 11.483%, .4500 12.011%, .4667 12.011%, .4667 12.551%, .4833 12.551%, .4833 13.104%, .5000 13.104%, .5000 13.671%, .5167 13.671%, .5167 14.254%, .5333 14.254%, .5333 14.853%, .5500 14.853%, .5500 15.471%, .5667 15.471%, .5667 16.108%, .5833 16.108%, .5833 16.766%, .6000 16.766%, .6000 17.447%, .6167 17.447%, .6167 18.154%, .6333 18.154%, .6333 18.888%, .6500 18.888%, .6500 19.654%, .6667 19.654%, .6667 20.453%, .6833 20.453%, .6833 21.290%, .7000 21.290%, .7000 22.169%, .7167 22.169%, .7167 23.095%, .7333 23.095%, .7333 24.075%, .7500 24.075%, .7500 25.116%, .7667 25.116%, .7667 26.226%, .7833 26.226%, .7833 27.417%, .8000 27.417%, .8000 28.702%, .8167 28.702%, .8167 30.100%, .8333 30.100%, .8333 31.631%, .8500 31.631%, .8500 33.328%, .8667 33.328%, .8667 35.230%, .8833 35.230%, .8833 37.398%, .9000 37.398%, .9000 39.921%, .9167 39.921%, .9167 42.943%, .9333 42.943%, .9333 46.725%, .9500 46.725%, .9500 51.812%, .9667 51.812%, .9667 59.777%, .9833 59.777%, .9833 100%, 1 100%); }
-  .orbs i:nth-child(1) { width: 420px; height: 420px; left: -120px; top: -140px; background: var(--blue-200); }
-  .orbs i:nth-child(2) { width: 360px; height: 360px; right: -100px; top: 120px; background: var(--orb-pink); animation-delay: -6s; }
-  .orbs i:nth-child(3) { width: 300px; height: 300px; left: 30%; bottom: -160px; background: var(--chip); animation-delay: -12s; }
-  @keyframes orb { to { transform: translate3d(30px, 24px, 0) scale(1.06); } }
+  /* the page's own colour, a gradient fixed to the screen (it used to run down the whole page: leaving a long post read
+     to the end for the top of another page, the background jumped from its bottom colour to its top one in a single
+     frame). Nothing drifts over it any more: the three blurred blobs of blue and pink that did were redrawn about ten
+     times a second on every page, and every redraw also recomputed the blur behind all the glass above them */
+  .orbs { position: fixed; z-index: -1; inset: 0; pointer-events: none; background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg) 40%, var(--bg-2) 100%); }
   /* the top of the screen fades out under a blur that grows once the page scrolls */
   .veil { position: fixed; z-index: 30; left: 0; right: 0; top: 0; height: calc(var(--veil-h, 112px) + env(safe-area-inset-top, 0px)); pointer-events: none; }
   .veil i, .veil b { position: absolute; inset: 0; opacity: var(--sp, 0); }
@@ -237,12 +229,6 @@
 @layer pages {
   /* ---- home ----------------------------------------------------------------------------------------------------- */
   .hero { position: relative; display: grid; justify-items: center; text-align: center; padding: 88px 0 40px; isolation: isolate; }
-  .blobs { position: absolute; z-index: -1; inset: -60px -20vw -80px; pointer-events: none; overflow: hidden; -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
-  .blob { position: absolute; width: 420px; aspect-ratio: 1; border-radius: 50%; opacity: .5; }
-  .blob:nth-child(1) { left: 12%; top: -4%; background: radial-gradient(closest-side, var(--primary), transparent); animation: drift1 16s ease-in-out infinite alternate; }
-  .blob:nth-child(2) { right: 12%; top: 18%; width: 360px; background: radial-gradient(closest-side, var(--a1), transparent); opacity: .42; animation: drift2 19s ease-in-out infinite alternate; }
-  .blob:nth-child(3) { left: 40%; top: 40%; width: 300px; background: radial-gradient(closest-side, var(--a2), transparent); opacity: .38; animation: drift3 23s ease-in-out infinite alternate; }
-  .glow { position: absolute; z-index: -1; inset: -60px -20vw 0; pointer-events: none; opacity: var(--go, 0); transition: opacity var(--t-slow); background: radial-gradient(240px circle at var(--gx, 50%) var(--gy, 50%), rgba(255, 255, 255, .7), transparent 70%); }
   .name { font-family: var(--font-head); font-weight: 700; font-size: clamp(64px, 13vw, 156px); line-height: 1; letter-spacing: -.01em; color: var(--ink); cursor: default; user-select: none; }
   .name .ch { display: inline-block; rotate: var(--r, 0deg); transition: translate var(--t-bouncy) var(--spring-bouncy), scale var(--t-bouncy) var(--spring-bouncy), color var(--t-fast); }
   /* under the pointer (home.hover, --hv the size of it): the letter steps up (wave also sends a wave through the name on
@@ -383,6 +369,8 @@
   .prose blockquote { padding: 4px 0 4px 20px; border-left: 3px solid var(--blue-300); color: var(--ink-2); }
   .code { position: relative; border-radius: var(--r-md); background: var(--surface-2); }
   .code pre { overflow-x: auto; padding: 18px 20px; font: 14px/1.75 var(--font-mono); }
+  /* the little box of code inside a sentence (.prose code) is not for a code block: its side padding pushed the first line in */
+  .code pre code { padding: 0; border-radius: 0; background: none; }
   .code { --code-k: #6CA6D6; --code-s: #6F92B0; --code-n: #8796A8; }
   .code .k { color: var(--code-k); } .code .v { color: var(--code-s); } .code .c { color: var(--ink-3); font-style: italic; }
   .copy { position: absolute; top: 10px; right: 10px; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: var(--r-sm); font-size: 13px; font-weight: 600; color: var(--ink-3); background: var(--surface); transition: color var(--t-fast); }
@@ -530,11 +518,6 @@
   .check-c path { fill: none; stroke: var(--a2-ink); stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 44; stroke-dashoffset: 44; }
   .check-c.go { animation: pop-in var(--t-bouncy) var(--spring-bouncy); }
   .check-c.go path { animation: draw .5s var(--ease-out) .18s forwards; }
-  .mini-blobs { position: absolute; inset: 0; }
-  .mini-blobs i { position: absolute; width: 150px; aspect-ratio: 1; border-radius: 50%; opacity: .55; }
-  .mini-blobs i:nth-child(1) { left: -10%; top: -20%; background: radial-gradient(closest-side, var(--primary), transparent); animation: drift1 7s ease-in-out infinite alternate; }
-  .mini-blobs i:nth-child(2) { right: -8%; top: 10%; background: radial-gradient(closest-side, var(--a1), transparent); animation: drift2 8s ease-in-out infinite alternate; }
-  .mini-blobs i:nth-child(3) { left: 30%; bottom: -40%; background: radial-gradient(closest-side, var(--a2), transparent); animation: drift3 9s ease-in-out infinite alternate; }
   .breath { width: 16px; height: 16px; border-radius: 50%; background: var(--primary); animation: breathe 2.4s ease-in-out infinite; }
   .tw { min-height: 1.3em; font-family: var(--font-head); font-size: 28px; font-weight: 700; }
   .tw::after { content: ""; display: inline-block; width: 2.5px; height: .95em; margin-left: 4px; vertical-align: -.1em; border-radius: 2px; background: var(--primary); animation: blink 1s steps(1) infinite; }
@@ -585,9 +568,6 @@
   @keyframes jelly { 0%, 100% { scale: 1; } 18% { scale: calc(1 + .22 * var(--hv, 1)) calc(1 - .2 * var(--hv, 1)); } 38% { scale: calc(1 - .12 * var(--hv, 1)) calc(1 + .16 * var(--hv, 1)); } 58% { scale: calc(1 + .06 * var(--hv, 1)) calc(1 - .06 * var(--hv, 1)); } 78% { scale: calc(1 - .02 * var(--hv, 1)) calc(1 + .03 * var(--hv, 1)); } }
   @keyframes swing { 0%, 100% { rotate: var(--r, 0deg); } 20% { rotate: calc(var(--r, 0deg) + 14deg * var(--hv, 1)); } 45% { rotate: calc(var(--r, 0deg) - 10deg * var(--hv, 1)); } 68% { rotate: calc(var(--r, 0deg) + 5deg * var(--hv, 1)); } 86% { rotate: calc(var(--r, 0deg) - 2deg * var(--hv, 1)); } }
   @keyframes breathe { 0%, 100% { scale: 1; opacity: 1; } 50% { scale: 1.35; opacity: .55; } }
-  @keyframes drift1 { to { translate: 90px 50px; scale: 1.12; } }
-  @keyframes drift2 { to { translate: -80px 60px; scale: .9; } }
-  @keyframes drift3 { to { translate: 60px -70px; scale: 1.15; } }
   @keyframes slide-l { from { opacity: 0; translate: 40px 0; } to { opacity: 1; translate: 0 0; } }
   @keyframes slide-r { from { opacity: 0; translate: -40px 0; } to { opacity: 1; translate: 0 0; } }
   @keyframes wiggle { 0%, 100% { rotate: 0deg; } 25% { rotate: -12deg; } 75% { rotate: 10deg; } }
@@ -635,7 +615,6 @@
 
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; }
-    .blob { animation: none !important; }
   }
 }
 
@@ -716,7 +695,6 @@
 
   /* body font and motion level chosen in the admin */
   [data-font="kai"] .prose, [data-font="kai"] .card p, [data-font="kai"] .feature p { font-family: "LXGW WenKai", "Kaiti SC", "STKaiti", "KaiTi", serif; }
-  [data-motion="lite"] .blob, [data-motion="lite"] .glow { animation: none !important; }
   [data-motion="off"] *, [data-motion="off"] *::before, [data-motion="off"] *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; }
 }
 
@@ -1024,9 +1002,14 @@
   .fig[style] { width: var(--w); }
   .fig--center { margin-inline: auto; }
   .fig--right { margin-left: auto; }
-  .fig--wrap.fig--left { float: left; margin: .3em 1.5em .6em 0; }
-  .fig--wrap.fig--right { float: right; margin: .3em 0 .6em 1.5em; }
-  .prose > .fig--wrap + * { margin-top: 0; }
+  /* a wrapped picture keeps the usual gap from what is above it, and so does the text beside it. Floated, it had only
+     .3em and the text none, so under a heading both sat right against it. The .3em on top of the gap lines the picture
+     up with the letters of the first line. First in the article there is nothing above to keep away from */
+  .prose > .fig--wrap { --gap: 1.15em; }
+  .prose > .fig--wrap:first-child { --gap: 0em; }
+  .fig--wrap.fig--left { float: left; margin: calc(var(--gap, 0em) + .3em) 1.5em .6em 0; }
+  .fig--wrap.fig--right { float: right; margin: calc(var(--gap, 0em) + .3em) 0 .6em 1.5em; }
+  .prose > .fig--wrap:first-child + * { margin-top: 0; }
   .prose > :is(h2, h3, .code, .tbl, .gal, .dv, .fold, .video, .fig:not(.fig--wrap)) { clear: both; }
   .fig--wide { width: min(1080px, calc(100vw - 48px)); margin-inline: calc(50% - min(540px, 50vw - 24px)); }
   .fig--wide .art.pic img { max-height: 80vh; }
@@ -1039,9 +1022,9 @@
   .callout--warn { background: var(--pink-100); border-color: var(--pink-300); }
   @media (max-width: 640px) {
     .fig[style] { width: max(var(--w), 64%); }
-    .fig--wrap.fig--left, .fig--wrap.fig--right { float: none; margin: 0 auto; }
+    .fig--wrap.fig--left, .fig--wrap.fig--right { float: none; margin: var(--gap, 0em) auto 0; }
     .fig--wrap.fig--left { margin-left: 0; } .fig--wrap.fig--right { margin-right: 0; }
-    .prose > .fig--wrap + * { margin-top: 1.15em; }
+    .prose > .fig--wrap:first-child + * { margin-top: 1.15em; }
     .gal--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 

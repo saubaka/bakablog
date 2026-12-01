@@ -398,3 +398,19 @@ def test_boot_settings_and_render(admin, client):
     pg2['theme']['boot'] = {'style': 'bad', 'anim': 'bad', 'exit': 'bad', 'color': 'nope'}
     fb = admin.put('/pages', json=pg2).get_json()['theme']['boot']
     assert fb['style'] == 'gradient' and fb['anim'] == 'hop' and fb['exit'] == 'fade' and fb['color'] == ''
+
+
+def test_no_glow_background(app, admin, client):
+    # nothing drifts behind the pages, and the glow background of the home page is gone: one saved with it shows plain
+    for url in ('/', '/blog', '/admin/login'):
+        html = client.get(url).get_data(as_text=True)
+        assert '<div class="orbs" aria-hidden="true"></div>' in html and 'class="blob' not in html
+    d = admin.get('/home').get_json()['draft']
+    d['bg'] = 'glow'
+    assert admin.put('/home', json={'config': d}).get_json()['draft']['bg'] == 'plain'
+    with app.app_context():
+        from app import settings
+        settings.put('home', {**settings.get('home'), 'bg': 'glow'})
+        assert settings.get('home')['bg'] == 'plain'
+    html = client.get('/').get_data(as_text=True)
+    assert 'hero--plain' in html and 'blob' not in html and 'class="glow"' not in html

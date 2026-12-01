@@ -244,7 +244,7 @@
   }
 
   function initHome() {
-    const name = $('.name', view), hero = $('.hero', view), glow = $('.glow', view)
+    const name = $('.name', view)
     initCover()
     stack()
     if (!name) return
@@ -273,10 +273,6 @@
       taps = taps.filter((t) => now - t < 2200).concat(now)
       if (taps.length >= 5) { taps = []; confetti(e.clientX, e.clientY, 90) }
     })
-    if (hover && !calm && !lite && glow) {
-      hero.addEventListener('pointermove', (e) => { const b = glow.getBoundingClientRect(); setVar(glow, '--gx', e.clientX - b.left + 'px'); setVar(glow, '--gy', e.clientY - b.top + 'px'); setVar(glow, '--go', '1') })
-      hero.addEventListener('pointerleave', () => setVar(glow, '--go', '0'))
-    }
   }
   /* the big cover: parallax while scrolling, danmaku across the top */
   function initCover() {

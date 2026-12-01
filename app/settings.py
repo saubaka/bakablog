@@ -70,7 +70,11 @@ def get(key: str):
     if row is None:
         return base
     value = json.loads(row['value'])
-    return _merge(base, value) if isinstance(base, dict) else value
+    out = _merge(base, value) if isinstance(base, dict) else value
+    # the glow background of the home page is gone (v0.3.24): a home saved with it shows the plain one
+    if key in ('home', 'home_draft') and out.get('bg') == 'glow':
+        out['bg'] = 'plain'
+    return out
 
 
 def put(key: str, value) -> None:

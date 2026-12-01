@@ -285,7 +285,7 @@ def clean_home(cfg: dict) -> dict:
     words = c.get('words') if isinstance(c.get('words'), list) else []
     out = {
         'name': name, 'tagline': str(cfg.get('tagline', '')).strip()[:80],
-        'bg': cfg.get('bg') if cfg.get('bg') in ('glow', 'plain', 'image', 'cover') else 'glow',
+        'bg': cfg.get('bg') if cfg.get('bg') in ('plain', 'image', 'cover') else 'plain',
         'cover': {'height': c.get('height') if c.get('height') in ('s', 'm', 'l') else 'm',
                   'shade': c.get('shade') if c.get('shade') in ('none', 'light', 'mid') else 'light',
                   'motion': bool(c.get('motion', True)), 'wave': bool(c.get('wave', True)),
@@ -588,7 +588,7 @@ def dashboard():
         user=auth.current_user()['username'],
         site_name=home_live.get('name', ''),
         tagline=home_live.get('tagline', ''),
-        home_bg=home_live.get('bg', 'glow'),
+        home_bg=home_live.get('bg', 'plain'),
         home_dirty=(home_draft != home_live),
         posts={'counts': post_counts, 'total_words': total_words, 'recent': recent_posts},
         media={'counts': lib['counts'], 'bytes': lib['bytes'], 'recent': lib['items']},
