@@ -1,0 +1,13 @@
+{% macro cover(c, cls='art', sizes='(max-width: 640px) 96px, (max-width: 900px) 50vw, 760px', load='lazy') -%}
+{%- if c -%}
+<div class="{{ cls }}" data-art><img src="{{ c.url }}"{% if c.thumb_url %} srcset="{{ c.thumb_url }} 640w, {{ c.url }} {{ c.w }}w" sizes="{{ sizes }}"{% endif %} alt="" width="{{ c.w }}" height="{{ c.h }}" style="object-position: {{ c.fx }}% {{ c.fy }}%" loading="{{ load }}" decoding="async"></div>
+{%- endif -%}
+{%- endmacro %}
+
+{% macro pmeta(p) -%}
+<div class="meta"><time>{{ p.full }}</time><span>{{ p.minutes }} 分钟</span></div>
+{%- endmacro %}
+
+{% macro card(p, enter=True) -%}
+<a class="card{% if not p.cover %} no-art{% endif %}" href="/post/{{ p.slug }}" data-post="{{ p.slug }}"{% if enter %} data-in{% endif %}><div class="card__body"><h2 data-title>{{ p.title }}</h2><p>{{ p.excerpt }}</p>{{ pmeta(p) }}</div>{{ cover(p.cover) }}</a>
+{%- endmacro %}

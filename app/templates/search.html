@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block content %}
+{% set words = search_words() %}
+<div class="page-head" data-in><h1>搜索</h1>{% if q %}<span class="count">{{ items|length }} 篇</span>{% endif %}</div>
+<form class="search-page" action="/search" method="get" role="search" data-in>{{ icon('search') }}<input type="search" name="q" value="{{ q }}" aria-label="搜索" autocomplete="off"></form>
+{% if q and items %}
+<div class="rows hits-page">{% for p in items %}<a class="row row--hit" data-in href="/post/{{ p.slug }}" data-post="{{ p.slug }}"><time>{{ p.short }}</time><span><b data-title data-mark>{{ p.title }}</b><small data-mark>{{ p.excerpt }}</small></span>{{ icon('arrow', 'go') }}</a>{% endfor %}</div>
+{% elif q %}
+<div class="s-empty s-empty--page" data-in><div class="kao" aria-hidden="true">{{ pages_cfg.search.kao }}</div>{% if words %}<div class="chips">{% for w in words %}<a class="chip k{{ loop.index0 % 3 }}" style="--tilt:{{ tilt[loop.index0] }}deg" href="/search?q={{ w|urlencode }}">{{ w }}</a>{% endfor %}</div>{% endif %}</div>
+{% else %}
+{% if words %}<div class="chips search-suggest" data-in>{% for w in words %}<a class="chip k{{ loop.index0 % 3 }}" style="--tilt:{{ tilt[loop.index0] }}deg" href="/search?q={{ w|urlencode }}">{{ w }}</a>{% endfor %}</div>{% endif %}
+{% endif %}
+{% endblock %}

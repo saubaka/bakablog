@@ -1,0 +1,63 @@
+{%- set theme = pages_cfg.theme -%}
+<!doctype html>
+{%- set fx = theme.fx or {} -%}
+<html lang="zh-CN" data-p="a" data-theme="light" data-motion="{{ theme.motion }}" data-font="{{ theme.font }}" data-fx="{{ ['hearts' if fx.hearts, 'petals' if fx.petals, 'boot' if fx.boot, 'cursor' if fx.cursor]|select|join(' ') }}"{% if theme.primary|lower != '#8cc2ee' %} style="--brand: {{ theme.primary }}; --brand-btn: color-mix(in srgb, {{ theme.primary }} 55%, white)"{% endif %}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{ meta.title }}</title>
+<meta name="description" content="{{ meta.desc }}">
+<link rel="canonical" href="{{ meta.canonical }}">
+{% if meta.noindex %}<meta name="robots" content="noindex">{% endif %}
+<meta property="og:type" content="{{ meta.kind }}">
+<meta property="og:title" content="{{ meta.title }}">
+<meta property="og:description" content="{{ meta.desc }}">
+<meta property="og:url" content="{{ meta.canonical }}">
+<meta property="og:image" content="{{ meta.image }}">
+<meta property="og:site_name" content="{{ site_name }}">
+<meta name="twitter:card" content="summary_large_image">
+{% if seo_cfg.google %}<meta name="google-site-verification" content="{{ seo_cfg.google }}">{% endif %}
+{% if seo_cfg.bing %}<meta name="msvalidate.01" content="{{ seo_cfg.bing }}">{% endif %}
+{% if seo_cfg.baidu %}<meta name="baidu-site-verification" content="{{ seo_cfg.baidu }}">{% endif %}
+<meta name="theme-color" content="#FCFBFB">
+<link rel="icon" href="{{ url_for('static', filename='img/favicon.ico') }}?v={{ version }}" sizes="any">
+<link rel="icon" href="{{ url_for('static', filename='img/icon.svg') }}?v={{ version }}" type="image/svg+xml">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/site.css') }}?v={{ version }}">
+<script src="{{ url_for('static', filename='js/theme.js') }}?v={{ version }}"></script>
+{% if meta.ld %}<script type="application/ld+json" nonce="{{ g.nonce }}">{{ meta.ld|safe }}</script>{% endif %}
+</head>
+<body class="site">
+<div class="orbs" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="veil" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><b></b></div>
+{%- set boot = theme.boot or {} -%}
+{% if fx.boot %}<div class="boot" data-bs="{{ boot.style or 'gradient' }}" data-ba="{{ boot.anim or 'hop' }}" data-be="{{ boot.exit or 'fade' }}" data-sp="{{ boot.speed or 'm' }}" data-bh="{{ boot.bar_h or 'm' }}"{% if boot.glow is not sameas false %} data-glow="1"{% endif %}{% if boot.color or boot.color2 or boot.bg %} style="{% if boot.color %}--bc1:{{ boot.color }};{% endif %}{% if boot.color2 %}--bc2:{{ boot.color2 }};{% endif %}{% if boot.bg %}--bbg:{{ boot.bg }};{% endif %}"{% endif %} aria-hidden="true"><div class="boot__in">{% if boot.text %}<b class="boot__t">{% for ch in boot.text %}<span style="--i:{{ loop.index0 }}">{{ ch if ch != ' ' else ' ' }}</span>{% endfor %}</b>{% endif %}{% if (boot.style or 'gradient') == 'dots' %}<span class="boot__dots"><i></i><i></i><i></i><i></i><i></i></span>{% else %}<span class="boot__bar"><i></i></span>{% endif %}</div></div>{% endif %}
+<nav class="island" data-face="nav" aria-label="主菜单">
+  <div class="island__face face-nav">
+    <span class="nav-pill" aria-hidden="true"></span>
+    {% for n in pages_cfg.nav if n.on %}
+      {% if n.key == 'home' %}<a href="/" data-nav="home">首页</a>
+      {% elif n.key == 'blog' %}<a href="/blog" data-nav="blog">{{ pages_cfg.blog.title }}</a>{% endif %}
+    {% endfor %}
+    <span class="sep" aria-hidden="true"></span>
+    {% for n in pages_cfg.nav if n.on and n.key == 'search' %}<button class="icon-btn" type="button" data-act="search" aria-label="搜索">{{ icon('search') }}</button>{% endfor %}
+  </div>
+  <div class="island__face face-read" aria-hidden="true">
+    <span class="ring"><svg viewBox="0 0 28 28"><circle class="ring__track" cx="14" cy="14" r="10"/><circle class="ring__bar" cx="14" cy="14" r="10"/></svg></span>
+    <b class="read-title"></b><small class="read-pct">0%</small>
+  </div>
+  <div class="island__face face-search" aria-hidden="true">
+    <form class="sbox" action="/search" method="get" role="search">{{ icon('search') }}<input type="search" name="q" aria-label="搜索" autocomplete="off" spellcheck="false"><kbd>esc</kbd></form>
+    <div class="sres" role="listbox" aria-label="搜索结果"></div>
+  </div>
+</nav>
+
+<main id="view" class="wrap" tabindex="-1" data-page="{{ page }}"{% if preview is defined and preview %} data-preview="1"{% endif %}>
+{% block content %}{% endblock %}
+</main>
+<footer class="foot">{{ pages_cfg.footer }}</footer>
+<div class="toasts" aria-live="polite"></div>
+<script id="site-cfg" type="application/json" nonce="{{ g.nonce }}">{{ {'suggest': search_words(), 'kao': pages_cfg.search.kao, 'cursor': theme.cursor}|tojson }}</script>
+<script src="{{ url_for('static', filename='js/site.js') }}?v={{ version }}" defer></script>
+{% if fx.cursor and not (preview is defined and preview) %}<script src="{{ url_for('static', filename='js/cursor.js') }}?v={{ version }}" defer></script>{% endif %}
+</body>
+</html>

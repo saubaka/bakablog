@@ -1,0 +1,8 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-head" data-in><h1>{{ cfg.title }}</h1><span class="count">{{ total }} 篇</span>
+  <div class="seg" role="group" aria-label="视图" data-default="{{ cfg.view }}"><span class="seg__pill" aria-hidden="true"></span><button type="button" aria-pressed="{{ 'true' if cfg.view == 'list' else 'false' }}" data-layout="list" aria-label="列表">{{ icon('rows') }}</button><button type="button" aria-pressed="{{ 'true' if cfg.view == 'grid' else 'false' }}" data-layout="grid" aria-label="网格">{{ icon('grid') }}</button></div>
+</div>
+<div class="list{% if cfg.view == 'grid' %} grid{% endif %}" id="list">{% include '_cards.html' %}</div>
+<div class="more" data-in data-offset="{{ items|length }}">{% if more %}<button class="btn more__btn" type="button" data-act="more" data-magnet><span class="more__t">加载更多</span><i class="more__spin" aria-hidden="true"></i></button>{% endif %}</div>
+{% endblock %}

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN" data-p="a" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>样张 · BLOG</title>
+<link rel="stylesheet" href="site.css">
+<script>
+  (function () {
+    var q = new URLSearchParams(location.search), s = function (k) { try { return localStorage.getItem(k) } catch (e) { return null } }
+    var d = document.documentElement
+    d.dataset.p = 'a'
+    d.dataset.theme = 'light'
+  })()
+</script>
+</head>
+<body>
+<nav class="island" data-face="nav" aria-label="主菜单">
+  <div class="island__face face-nav">
+    <span class="nav-pill" aria-hidden="true"></span>
+    <a href="#/" data-nav="home">首页</a>
+    <a href="#/blog" data-nav="blog">博客</a>
+    <span class="sep" aria-hidden="true"></span>
+    <button class="icon-btn" type="button" data-act="search" aria-label="搜索"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
+  </div>
+  <div class="island__face face-read" aria-hidden="true">
+    <span class="ring"><svg viewBox="0 0 28 28"><circle class="ring__track" cx="14" cy="14" r="10"/><circle class="ring__bar" cx="14" cy="14" r="10"/></svg></span>
+    <b class="read-title"></b><small class="read-pct">0%</small>
+  </div>
+  <div class="island__face face-search" aria-hidden="true">
+    <label class="sbox"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" aria-label="搜索" autocomplete="off" spellcheck="false"><kbd>esc</kbd></label>
+    <div class="sres" role="listbox" aria-label="搜索结果"></div>
+  </div>
+</nav>
+
+<main id="view" class="wrap" tabindex="-1"></main>
+<footer class="foot">© 2026 saubaka</footer>
+<div class="toasts" aria-live="polite"></div>
+
+<div class="samplebar" aria-label="样张切换">
+  <a href="#/">首页</a><a href="#/blog">博客</a><a href="#/post/spring">文章</a><a href="#/motion">动效</a><a href="#/lost">404</a>
+  <span class="sep"></span>
+  <a href="admin.html" data-out>后台</a>
+  <span class="sep"></span>
+  <button type="button" data-act="replay">重播</button>
+</div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

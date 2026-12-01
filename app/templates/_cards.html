@@ -1,0 +1,6 @@
+{% from '_macros.html' import card %}
+{%- set ns = namespace(year=after or '') -%}
+{%- for p in items -%}
+{%- if cfg.years and p.year != ns.year %}<div class="year" data-in data-year="{{ p.year }}">{{ p.year }}</div>{% set ns.year = p.year %}{% endif -%}
+{{ card(p, enter if enter is defined else True) }}
+{%- endfor -%}

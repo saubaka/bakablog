@@ -1,0 +1,6 @@
+<section class="lost" data-code="{{ code }}">
+  <div class="lost__code" aria-hidden="true">{% for d in code|string %}<span class="ch" style="--i:{{ loop.index0 }}; --r:{{ (-5, 3, -2)[loop.index0 % 3] }}deg">{{ d }}</span>{% endfor %}</div>
+  <h1 data-in><span class="kao" aria-hidden="true" data-kao="{{ kao }}">{{ kao }}</span><span><span class="vh">{{ code }} </span>{{ text }}</span></h1>
+  {% if path %}<code class="lost__path" data-in>{{ path }}</code>{% endif %}
+  <div class="lost__go" data-in><a class="btn btn--primary" href="/" data-magnet>回首页</a>{% if again %}<a class="btn" href="{{ again }}">刷新</a>{% elif pages_cfg %}<a class="btn" href="/blog">{{ pages_cfg.blog.title }}</a>{% endif %}</div>
+</section>

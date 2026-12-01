@@ -1,0 +1,85 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import cover, pmeta, card %}
+{% macro name_h1(cfg) -%}
+{%- set t = cfg.get('title') or {} -%}
+{%- set ts = t.get('style') or 'sticker' -%}
+{%- set tcls = 'rim' if ts == 'sticker' else ts -%}
+{%- set custom = t.get('fill') or t.get('rim') or t.get('kana_fill') or t.get('kana_rim') or t.get('hover_color') -%}
+<h1 class="name enter-{{ cfg.enter }} hv-{{ cfg.hover or 'wave' }} nt-{{ tcls }} ng-{{ t.get('glow') or 'm' }} nr-{{ t.get('rim_w') or 'm' }}{% if t.kana is defined and not t.kana %} nt-mono{% endif %}{% if custom %} nt-custom{% endif %}" style="--hv:{{ {'s': 0.6, 'l': 1.6}.get(cfg.hover_amp, 1) }}{% if t.get('fill') %};--nt-fill:{{ t.fill }}{% endif %}{% if t.get('rim') %};--nt-rim:{{ t.rim }}{% endif %}{% if t.get('kana_fill') %};--nt-kfill:{{ t.kana_fill }}{% endif %}{% if t.get('kana_rim') %};--nt-krim:{{ t.kana_rim }}{% endif %}{% if t.get('hover_color') %};--nt-hv:{{ t.hover_color }}{% endif %}" aria-label="{{ cfg.name }}">{% for ch in cfg.name %}<span class="ch{% if 'ぁ' <= ch <= 'ヿ' %} k{% endif %}" aria-hidden="true" style="--i:{{ loop.index0 }};--r:{{ tilt[loop.index0 % 8] * 0.6 }}deg">{% if ch == ' ' %}&nbsp;{% else %}{{ ch }}{% endif %}</span>{% endfor %}</h1>
+{%- endmacro %}
+{% macro head(title, ic, more=False) -%}
+<div class="sec__head sec__head--ic" data-in><h2><span class="sec__ic" aria-hidden="true">{{ icon(ic) }}</span>{{ title }}</h2><i class="sec__line" aria-hidden="true"></i>{% if more %}<a class="link" href="/blog">全部{{ icon('arrow') }}</a>{% endif %}</div>
+{%- endmacro %}
+{% macro tcover(p) -%}
+<span class="art tcov" data-art><b>{{ p.title }}</b></span>
+{%- endmacro %}
+{% block content %}
+{#- the cover alone above the footer (no posts, no words): it may reach down to the bottom of the screen, the footer on it -#}
+{%- set ns = namespace(hero=False, more=False) -%}
+{%- for b in cfg.blocks if b.on -%}
+  {%- if b.type == 'hero' %}{% set ns.hero = True %}{% endif -%}
+  {%- if (b.type == 'pin' and pin) or (b.type == 'latest' and latest) or (b.type in ('text', 'quote') and b.text) %}{% set ns.more = True %}{% endif -%}
+{%- endfor -%}
+{%- set reach = cfg.bg == 'cover' and cfg.cover.mist and cfg.cover.reach and ns.hero and not ns.more -%}
+{%- for b in cfg.blocks if b.on and not (reach and b.type in ('divider', 'gap')) -%}
+<div class="blkw{% if b.m is defined and not b.m %} hide-m{% endif %}" data-block="{{ b.key }}">
+{%- if b.type == 'hero' and cfg.bg == 'cover' %}
+  {%- set c = cfg.cover %}{% set m = media_get(cfg.bg_media) if cfg.bg_media else None %}{% set cr = c.crop if m and c.crop else None %}{% set wave = c.wave and not reach %}
+  <section class="hero hero--cover hero--{{ cfg.align }} cover--{{ 'l' if reach else c.height }} shade--{{ c.shade }}{% if c.motion %} cover--move{% endif %}{% if wave %} cover--wave{% endif %}{% if c.mist %} mh-{{ c.mist_h }} mb-{{ c.mist_b }} mt-{{ c.mist_t }}{% endif %}{% if reach %} cover--reach{% endif %}" style="--n:{{ cfg.name|length }}" data-cover>
+    <div class="cover__bg" aria-hidden="true"><div class="cover__px{% if cr %} cover__px--crop{% endif %}">{% if m %}<img src="{{ m.url }}"{% if cr %} style="--a:{{ (m.w / m.h)|round(5) }};--cw:{{ cr.w }};--chh:{{ cr.h }};--cx:{{ (cr.x + cr.w / 2)|round(5) }};--cy:{{ (cr.y + cr.h / 2)|round(5) }}"{% elif m.thumb_url %} srcset="{{ m.thumb_url }} 640w, {{ m.url }} {{ m.w }}w" sizes="100vw"{% endif %} alt="" width="{{ m.w }}" height="{{ m.h }}" fetchpriority="high" decoding="async">{% else %}<i class="cover__sky"></i>{% endif %}</div>{% if c.mist %}<div class="cover__mist"><i></i><i></i><i></i><i></i><i></i><i></i><b></b></div>{% endif %}</div>
+    <div class="cover__shade" aria-hidden="true"></div>
+    {% if wave %}<div class="cvwave" aria-hidden="true"><svg class="cvwave__a" viewBox="0 0 2880 100" preserveAspectRatio="none"><path d="M0 40 Q180 6 360 40 T720 40 T1080 40 T1440 40 T1800 40 T2160 40 T2520 40 T2880 40 V100 H0Z"/></svg><svg class="cvwave__b" viewBox="0 0 2880 100" preserveAspectRatio="none"><path d="M0 56 Q240 24 480 56 T960 56 T1440 56 T1920 56 T2400 56 T2880 56 V100 H0Z"/></svg></div>{% endif %}
+    {% if dm %}<div class="dm" aria-hidden="true" data-dm='{{ dm|tojson }}'></div><button class="dm-tog" type="button" aria-pressed="true" aria-label="弹幕">弹</button>{% endif %}
+    <div class="cover__text">
+      {{ name_h1(cfg) }}
+      {%- set t = cfg.get('title') or {} -%}{%- set cap = t.get('cap') or 'pink' -%}{%- set capc = (t.get('rim') if t.get('style') in ('sticker', 'thin') and t.get('rim') else t.get('fill')) -%}
+      {% if cfg.tagline %}<p class="tagline cap{% if cap in ('glass', 'tint') %} cap--{{ cap }}{% endif %}"{% if cap == 'tint' and capc %} style="--nt-cap:{{ capc }}"{% endif %}><i class="cap__dot" aria-hidden="true"></i><span class="cap__t">{{ cfg.tagline }}</span></p>{% endif %}
+    </div>
+    <button class="cover__down" type="button" aria-label="向下">{{ icon('down') }}</button>
+  </section>
+{%- elif b.type == 'hero' %}
+  <section class="hero hero--{{ cfg.align }} hero--{{ cfg.bg }}">
+    {% if cfg.bg == 'glow' %}<div class="blobs" aria-hidden="true"><i class="blob"></i><i class="blob"></i><i class="blob"></i></div><div class="glow" aria-hidden="true"></div>{% endif %}
+    {% if cfg.bg == 'image' and cfg.bg_media %}{% set m = media_get(cfg.bg_media) %}{% if m %}<div class="hero__img art" aria-hidden="true"><img src="{{ m.url }}" alt=""></div>{% endif %}{% endif %}
+    {{ name_h1(cfg) }}
+    {% if cfg.tagline %}<p class="tagline" data-in>{{ cfg.tagline }}</p>{% endif %}
+  </section>
+{%- elif b.type == 'pin' and pin %}
+  <section class="sec sec--wide">{{ head('置顶', 'pin') }}
+  {% if (b.style or 'pickup') == 'pickup' %}
+    <a class="pku" href="/post/{{ pin.slug }}" data-post="{{ pin.slug }}" data-in>
+      <span class="pku__cov">{% if pin.cover %}{{ cover(pin.cover, 'art', '(max-width: 640px) 100vw, 480px', 'eager') }}{% else %}{{ tcover(pin) }}{% endif %}<span class="pku__tag">{{ icon('pin') }}置顶</span></span>
+      <span class="pku__body">{{ pmeta(pin) }}<b class="pku__t" data-title>{{ pin.title }}</b><span class="pku__x">{{ pin.excerpt }}</span><span class="pku__go">阅读{{ icon('arrow') }}</span></span>
+      <i class="holo" aria-hidden="true"></i><i class="pku__sw" aria-hidden="true"><i></i></i>
+    </a>
+  {% else %}
+    <a class="feature" href="/post/{{ pin.slug }}" data-post="{{ pin.slug }}" data-in>{{ cover(pin.cover) }}<div><h3 data-title>{{ pin.title }}</h3><p>{{ pin.excerpt }}</p></div>{{ pmeta(pin) }}</a>
+  {% endif %}
+  </section>
+{%- elif b.type == 'latest' and latest %}
+  {%- set st = b.style or 'cards' %}
+  <section class="sec{% if st == 'cards' %} sec--wide{% endif %}">{{ head('最新', 'spark', True) }}
+  {% if st == 'cards' %}
+    <div class="nc-stack">{% for p in latest[:b.count] %}<a class="nc-card" href="/post/{{ p.slug }}" data-post="{{ p.slug }}" style="--i:{{ loop.index0 }}" data-in><span class="nc__in">
+      <span class="nc__cov">{% if p.cover %}{{ cover(p.cover, 'art', '(max-width: 640px) 100vw, 460px', 'eager') }}{% else %}{{ tcover(p) }}{% endif %}{% if p.fresh %}<span class="nc__new">NEW</span>{% endif %}</span>
+      <span class="nc__body"><time class="nc__date">{{ p.full }}</time><b data-title>{{ p.title }}</b><span class="nc__x">{{ p.excerpt }}</span><span class="nc__foot"><span class="nc__m">{{ p.minutes }} 分钟</span><span class="nc__go" aria-hidden="true">{{ icon('arrow') }}</span></span></span>
+      <i class="glare" aria-hidden="true"></i>
+    </span></a>{% endfor %}</div>
+  {% elif st == 'grid' %}
+    <div class="list grid">{% for p in latest[:b.count] %}{{ card(p) }}{% endfor %}</div>
+  {% else %}
+    <div class="rows">{% for p in latest[:b.count] %}<a class="row" data-in href="/post/{{ p.slug }}" data-post="{{ p.slug }}"><time>{{ p.short }}</time><b data-title>{{ p.title }}</b>{{ icon('arrow', 'go') }}</a>{% endfor %}</div>
+  {% endif %}
+  </section>
+{%- elif b.type == 'text' and b.text %}
+  <section class="sec sec--text"><p class="intro" data-in>{{ b.text }}</p></section>
+{%- elif b.type == 'quote' and b.text %}
+  <section class="sec sec--quote"><p class="bigq" data-in>{{ b.text }}</p></section>
+{%- elif b.type == 'divider' %}
+  <div class="sec hdiv hdiv--{{ b.style or 'dots' }}" aria-hidden="true"></div>
+{%- elif b.type == 'gap' %}
+  <div class="gapblk gap--{{ b.size or 'm' }}" aria-hidden="true"></div>
+{%- endif %}
+</div>
+{%- endfor %}
+{% endblock %}

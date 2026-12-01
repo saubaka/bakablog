@@ -1,0 +1,23 @@
+# 服务器上的位置：/opt/bakablog/src/compose.yaml，数据在 /opt/bakablog/data。
+# 只监听本机 8080，由 1Panel 的 OpenResty（blog.saubaka.com 的反代）转进来；Cloudflare 在最前面。
+name: bakablog
+services:
+  blog:
+    image: bakablog:${BLOG_VERSION:-latest}
+    build: .
+    container_name: bakablog
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8000"
+    volumes:
+      - ../data:/data
+    environment:
+      BLOG_SITE_URL: https://blog.saubaka.com
+      BLOG_SECURE_COOKIE: "1"
+      BLOG_TZ: Asia/Shanghai
+      BLOG_BUILD: ${BLOG_VERSION:-}
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"

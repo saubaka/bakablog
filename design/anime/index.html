@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN" data-p="a" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>样张 · 二次元首页</title>
+<link rel="stylesheet" href="anime.css">
+<script>
+  (function () {
+    var q = new URLSearchParams(location.search), d = document.documentElement
+    var s = function (k) { try { return localStorage.getItem(k) } catch (e) { return null } }
+    d.dataset.theme = 'light'
+    if (q.get('boot') === '0') d.dataset.noboot = '1'
+  })()
+</script>
+</head>
+<body>
+<div class="boot" aria-hidden="true">
+  <div class="boot__in">
+    <b class="boot__t">NOW LOADING</b>
+    <span class="boot__bar"><i></i></span>
+    <small class="boot__k">(๑•̀ㅂ•́)و✧</small>
+  </div>
+</div>
+
+<nav class="isl" aria-label="主菜单">
+  <a class="on" href="#">首页</a>
+  <a href="../index.html#/blog">博客</a>
+  <span class="isl__sep" aria-hidden="true"></span>
+  <button type="button" class="isl__btn" aria-label="搜索"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
+  <button type="button" class="isl__btn isl__petal" data-act="petal" aria-label="落樱" aria-pressed="false">✿</button>
+</nav>
+
+<header class="hero">
+  <div class="hero__bg"><img src="img/banner.jpg" alt="" width="2400" height="1100"></div>
+  <div class="hero__shade"></div>
+  <div class="hero__stars" aria-hidden="true"></div>
+  <div class="dm" aria-hidden="true"></div>
+  <div class="cover-text">
+    <h1 class="nm">saubaka<span>.</span></h1>
+    <p class="tg">写代码，也写日常。</p>
+  </div>
+  <div class="wave" aria-hidden="true">
+    <svg class="wave__a" viewBox="0 0 2880 100" preserveAspectRatio="none"><path d="M0 52 Q180 8 360 52 T720 52 T1080 52 T1440 52 T1800 52 T2160 52 T2520 52 T2880 52 V100 H0Z"/></svg>
+    <svg class="wave__b" viewBox="0 0 2880 100" preserveAspectRatio="none"><path d="M0 64 Q240 30 480 64 T960 64 T1440 64 T1920 64 T2400 64 T2880 64 V100 H0Z"/></svg>
+  </div>
+</header>
+
+<main class="home">
+  <section class="sec wrap">
+    <div class="sh" data-rise><span class="sh__en" aria-hidden="true">PICK UP</span><h2>置顶</h2></div>
+    <a class="pick" href="../index.html#/post/spring" data-rise data-tilt>
+      <span class="pick__cov"><img src="img/spring.jpg" alt=""></span>
+      <span class="pick__body">
+        <span class="pick__meta">11.03 · 4 分钟</span>
+        <b class="pick__t">给按钮加一点弹性</b>
+        <span class="pick__x">按下去会扁一点，松手会弹一下，手指就知道它被听见了。</span>
+        <span class="pick__go">阅读 <svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      </span>
+      <i class="holo" aria-hidden="true"></i>
+      <span class="sticker" aria-hidden="true"><span>PICK<br>UP!</span></span>
+    </a>
+  </section>
+
+  <section class="sec wrap">
+    <div class="sh" data-rise><span class="sh__en" aria-hidden="true">NEW ARRIVAL</span><h2>最新文章</h2><a class="sh__more" href="../index.html#/blog">全部 <svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+    <div class="cards">
+      <a class="cd" href="#" data-rise data-tilt style="--d:0">
+        <span class="cd__cov"><img src="img/soda.jpg" alt=""><span class="new">NEW</span><span class="cd__date">11.12</span></span>
+        <span class="cd__body"><b>夏天最后一瓶汽水</b><span class="cd__x">冰箱最里面还剩一瓶，拧开的时候，气泡声比想象中响。</span><span class="cd__m">1 分钟</span></span>
+        <i class="glare" aria-hidden="true"></i>
+      </a>
+      <a class="cd" href="#" data-rise data-tilt style="--d:1">
+        <span class="cd__cov cd__cov--t"><span class="cd__tt">用 SQLite 做<br>中文全文搜索</span><span class="new">NEW</span><span class="cd__date">11.08</span></span>
+        <span class="cd__body"><b>用 SQLite 做中文全文搜索</b><span class="cd__x">trigram 分词、两个字时的退路，和一次把索引建歪的经历。</span><span class="cd__m">6 分钟</span></span>
+        <i class="glare" aria-hidden="true"></i>
+      </a>
+      <a class="cd" href="#" data-rise data-tilt style="--d:2">
+        <span class="cd__cov"><img src="img/sunset.jpg" alt=""><span class="cd__date">10.27</span></span>
+        <span class="cd__body"><b>周末去海边看日落</b><span class="cd__x">风很大，云很少，太阳掉进海里只用了四分钟。</span><span class="cd__m">2 分钟</span></span>
+        <i class="glare" aria-hidden="true"></i>
+      </a>
+      <a class="cd" href="#" data-rise data-tilt style="--d:3">
+        <span class="cd__cov"><img src="img/books.jpg" alt=""><span class="cd__date">10.20</span></span>
+        <span class="cd__body"><b>一个人的读书会：十月</b><span class="cd__x">三本小说，一本讲字体的书，还有一本没看完。</span><span class="cd__m">3 分钟</span></span>
+        <i class="glare" aria-hidden="true"></i>
+      </a>
+      <a class="cd" href="#" data-rise data-tilt style="--d:4">
+        <span class="cd__cov"><img src="img/coffee.jpg" alt=""><span class="cd__date">10.06</span></span>
+        <span class="cd__body"><b>手冲咖啡的第 30 天</b><span class="cd__x">水温、研磨度和耐心，三样里我最缺的是最后一样。</span><span class="cd__m">2 分钟</span></span>
+        <i class="glare" aria-hidden="true"></i>
+      </a>
+      <a class="cd" href="#" data-rise data-tilt style="--d:5">
+        <span class="cd__cov"><img src="img/stars.jpg" alt=""><span class="cd__date">09.28</span></span>
+        <span class="cd__body"><b>写给半年后的自己</b><span class="cd__x">希望那时候的你，还记得现在为什么开始写。</span><span class="cd__m">4 分钟</span></span>
+        <i class="glare" aria-hidden="true"></i>
+      </a>
+    </div>
+  </section>
+</main>
+
+<footer class="ft">
+  <p class="ft__k" aria-hidden="true">( ´ ▽ ` )ﾉ</p>
+  <p>© 2026 saubaka</p>
+</footer>
+<button type="button" class="top" aria-label="回到顶部"><span aria-hidden="true">▲</span>TOP</button>
+<div class="petals" aria-hidden="true"></div>
+<script src="anime.js"></script>
+</body>
+</html>

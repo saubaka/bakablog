@@ -1,0 +1,42 @@
+{% from '_logo.html' import logo -%}
+{%- set theme = pages_cfg.theme -%}
+<!doctype html>
+<html lang="zh-CN" data-p="a" data-theme="light" data-motion="{{ theme.motion }}"{% if theme.primary|lower != '#8cc2ee' %} style="--brand: {{ theme.primary }}; --brand-btn: color-mix(in srgb, {{ theme.primary }} 55%, white)"{% endif %}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="csrf" content="{{ csrf }}">
+<title>后台 · {{ site_name }}</title>
+<link rel="icon" href="{{ url_for('static', filename='img/favicon.ico') }}?v={{ version }}" sizes="any">
+<link rel="icon" href="{{ url_for('static', filename='img/icon.svg') }}?v={{ version }}" type="image/svg+xml">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/site.css') }}?v={{ version }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}?v={{ version }}">
+<script src="{{ url_for('static', filename='js/theme.js') }}?v={{ version }}"></script>
+</head>
+<body class="adm">
+<div class="orbs" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="veil" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><b></b></div>
+<aside class="rail" aria-label="后台菜单">
+  <a class="rail__brand" href="/" target="_blank" rel="noopener"><span class="mark">{{ logo() }}</span><b>{{ site_name }}</b></a>
+  <nav class="rail__nav">
+    <span class="rail__pill" aria-hidden="true"></span>
+    <a href="#/dashboard" data-nav="dashboard"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg><span>仪表盘</span></a>
+    <a href="#/posts" data-nav="posts"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg><span>文章</span></a>
+    <a href="#/media" data-nav="media"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="14" height="13" rx="3"/><path d="M7 4h11a3 3 0 0 1 3 3v10"/><circle cx="8.5" cy="12" r="1.5"/><path d="M17 17l-4-4-7 7"/></svg><span>媒体</span></a>
+    <a href="#/home" data-nav="home"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-5h4v5"/></svg><span>首页</span></a>
+    <a href="#/pages" data-nav="pages"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 9h16M10 9v11"/></svg><span>页面</span></a>
+    <a href="#/theme" data-nav="theme"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0 0 18c1.4 0 2-.8 2-1.8 0-.5-.2-.9-.5-1.2-.3-.4-.4-.8-.4-1.3 0-1 .8-1.7 1.8-1.7H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8z"/><circle cx="7.5" cy="11.5" r="1"/><circle cx="10" cy="7.5" r="1"/><circle cx="14.5" cy="7.5" r="1"/><circle cx="16.5" cy="11.5" r="1"/></svg><span>主题</span></a>
+    <a href="#/seo" data-nav="seo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.5 2.5 2.5 13.5 0 16M12 4c-2.5 2.5-2.5 13.5 0 16"/></svg><span>SEO</span></a>
+    <a href="#/about" data-nav="about"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 11v5M12 8h.01"/></svg><span>关于</span></a>
+  </nav>
+  <div class="rail__me"><button type="button" aria-haspopup="menu" data-act="me"><span class="avatar">{{ user[:1] }}</span><span>{{ user }}</span></button></div>
+</aside>
+<main id="av" tabindex="-1"></main>
+<div class="av-load" hidden aria-hidden="true"><span class="av-load__ring"><svg class="av-load__track" viewBox="0 0 48 48"><circle cx="24" cy="24" r="19"/></svg><span class="av-load__a"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="19" pathLength="100"/></svg></span><span class="av-load__b"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="19" pathLength="100"/></svg></span></span></div>
+<div class="toasts" aria-live="polite"></div>
+<form id="logout" action="{{ url_for('admin.logout') }}" method="post" hidden><input type="hidden" name="csrf" value="{{ csrf }}"></form>
+<script src="{{ url_for('static', filename='js/cursor.js') }}?v={{ version }}" defer></script>
+<script src="{{ url_for('static', filename='js/admin.js') }}?v={{ version }}" defer></script>
+</body>
+</html>

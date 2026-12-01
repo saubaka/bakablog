@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import cover, pmeta %}
+{% block content %}
+<a class="back" href="/blog" data-back aria-label="返回">{{ icon('back') }}</a>
+<article class="post" data-slug="{{ p.slug }}" data-title="{{ p.title }}">
+  <header class="post__head">
+    {% if p.cover %}{{ cover(p.cover, 'art cover-hero') }}{% endif %}
+    <h1 data-title class="post-title">{{ p.title }}</h1>
+    <div data-in>{{ pmeta(p) }}</div>
+  </header>
+  <div class="post__grid">
+    <div class="prose">{{ html|safe }}</div>
+    {% if toc|length > 1 %}<aside class="toc" aria-label="目录"><div class="toc__in"><span class="toc__bar" aria-hidden="true"></span>{% for h in toc %}<a href="#{{ h.id }}" data-h="{{ h.id }}">{{ h.text }}</a>{% endfor %}</div></aside>{% endif %}
+  </div>
+  {% if older or newer %}
+  <nav class="around" aria-label="上一篇和下一篇">
+    {% if older %}<a href="/post/{{ older.slug }}" data-post="{{ older.slug }}"><small>上一篇</small><b>{{ older.title }}</b></a>{% else %}<span></span>{% endif %}
+    {% if newer %}<a href="/post/{{ newer.slug }}" data-post="{{ newer.slug }}"><small>下一篇</small><b>{{ newer.title }}</b></a>{% else %}<span></span>{% endif %}
+  </nav>
+  {% endif %}
+</article>
+{% endblock %}
