@@ -1,4 +1,4 @@
-/* saubaka BLOG · 后台：仪表盘、文章、编辑器、媒体、首页、页面、主题、SEO、关于。所有数据走 /admin/api。 */
+/* sauのblog · 后台：仪表盘、文章、编辑器、媒体、首页、页面、主题、SEO、关于。所有数据走 /admin/api。 */
 (() => {
   'use strict'
   const root = document.documentElement
@@ -3023,7 +3023,7 @@
           <div class="about-id">
             ${mark}
             <div>
-              <div class="about-title"><span class="about-name">BakaBlog</span><b>v${maj}<i>.</i>${min}<i>.</i>${pat}</b></div>
+              <div class="about-title"><span class="about-name">sauのblog</span><b>v${maj}<i>.</i>${min}<i>.</i>${pat}</b></div>
               <div class="about-meta">
                 <span>构建 ${esc(d.build)} · Python ${esc(d.python)}</span>
                 <a class="about-repo" href="${esc(d.repo_url)}" target="_blank" rel="noopener">${icon('globe')}${esc(d.repo)}${icon('external')}</a>

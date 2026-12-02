@@ -1,4 +1,4 @@
-/* saubaka BLOG · 前台样式。只有浅色：暖灰字、浅蓝、浅粉。 */
+/* sauのblog · 前台样式。只有浅色：暖灰字、浅蓝、浅粉。 */
 @layer reset, tokens, base, layout, components, pages, motion, sample;
 
 @layer reset {

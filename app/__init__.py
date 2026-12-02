@@ -1,4 +1,4 @@
-"""saubaka BLOG: a small Flask + SQLite blog with a home page, a blog and search, and an admin."""
+"""sauのblog: a small Flask + SQLite blog with a home page, a blog and search, and an admin."""
 import hashlib
 import os
 import secrets

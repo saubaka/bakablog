@@ -1,4 +1,4 @@
-/* saubaka BLOG · 后台样式。沿用 site.css 的变量和动效。 */
+/* sauのblog · 后台样式。沿用 site.css 的变量和动效。 */
 @layer admin {
   .adm .veil { --veil-h: 72px; }
   #av { display: block; min-height: 100vh; margin-left: 236px; padding: 30px 40px 120px; transition: margin-left var(--t-soft) var(--spring-soft); }

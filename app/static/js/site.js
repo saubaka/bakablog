@@ -1,4 +1,4 @@
-/* saubaka BLOG · 前台交互：灵动岛、换页转场、搜索、阅读进度、动效。页面本身由服务端渲染，这里只做增强。 */
+/* sauのblog · 前台交互：灵动岛、换页转场、搜索、阅读进度、动效。页面本身由服务端渲染，这里只做增强。 */
 (() => {
   'use strict'
   const root = document.documentElement

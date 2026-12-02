@@ -1,5 +1,5 @@
 #!/bin/bash
-# saubaka BLOG · 本机管理
+# sauのblog · 本机管理
 # 双击打开菜单。也可以在终端里直接用：
 #   ./博客管理.command start | stop | restart [dev|qa|all]
 #   ./博客管理.command status
@@ -250,10 +250,10 @@ pick_site() {
 pause() { echo; read -rsn1 -p "  ${DIM}按任意键返回菜单${NC}" _ || { echo; exit 0; }; echo; }
 
 menu() {
-  printf '\033]0;saubaka BLOG 管理\007'
+  printf '\033]0;sauのblog 管理\007'
   while true; do
     clear
-    printf '\n  %ssaubaka BLOG%s  %sv%s · %s%s\n' "$B" "$NC" "$DIM" "$(version)" "$ROOT" "$NC"
+    printf '\n  %ssauのblog%s  %sv%s · %s%s\n' "$B" "$NC" "$DIM" "$(version)" "$ROOT" "$NC"
     printf '  %s────────────────────────────────────────%s\n' "$DIM" "$NC"
     status
     printf '  %s────────────────────────────────────────%s\n' "$DIM" "$NC"

@@ -13,6 +13,7 @@ data-qa/
 secret.key
 setup-token
 qa-credentials.json
+compose.override.yaml
 .env
 .env.*
 *.log

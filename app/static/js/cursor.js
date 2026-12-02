@@ -1,4 +1,4 @@
-/* saubaka BLOG · 自定义鼠标画布引擎：支持全站模式与后台实时沙盒预览，静止零重绘。 */
+/* sauのblog · 自定义鼠标画布引擎：支持全站模式与后台实时沙盒预览，静止零重绘。 */
 (() => {
   'use strict'
   const root = document.documentElement
