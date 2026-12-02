@@ -1,5 +1,6 @@
 """sauのblog: a small Flask + SQLite blog with a home page, a blog and search, and an admin."""
 import hashlib
+import mimetypes
 import os
 import secrets
 from pathlib import Path
@@ -11,6 +12,9 @@ from . import db
 from .version import VERSION
 
 ROOT = Path(__file__).resolve().parent.parent
+# the slim Python image has no mime.types, so .webp (every picture in the library) went out as application/octet-stream
+mimetypes.add_type('image/webp', '.webp')
+mimetypes.add_type('image/avif', '.avif')
 # answers that are the same for everyone, so Cloudflare and browsers may keep them: no cookie ever goes out with these
 SHARED = ('/static/', '/media/', '/og/', '/favicon.ico', '/robots.txt', '/sitemap.xml')
 
@@ -61,7 +65,11 @@ def create_app(test_config: dict | None = None) -> Flask:
     app.secret_key = app.config.get('SECRET_KEY') or _secret(Path(app.config['DATA_DIR']) / 'secret.key')
     app.session_interface = _Sessions()
 
-    db.init_app(app)
+    # a brand-new site starts with one post that shows every kind of block (app/sample.json; SAMPLE_POST False skips it)
+    if db.init_app(app) and app.config.get('SAMPLE_POST', True):
+        from . import sample
+        with app.app_context():
+            sample.install()
 
     prints = {}
 
@@ -113,7 +121,7 @@ def create_app(test_config: dict | None = None) -> Flask:
         resp.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
         resp.headers.setdefault(
             'Content-Security-Policy',
-            "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; "
+            "default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; "
             f"script-src 'self' 'nonce-{g.get('nonce', '')}'; object-src 'none'; base-uri 'self'; "
             "frame-ancestors 'self'; form-action 'self'",
         )

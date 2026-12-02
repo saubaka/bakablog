@@ -12,7 +12,7 @@ PASSWORD = 'correct-horse-battery'
 @pytest.fixture()
 def app(tmp_path, monkeypatch):
     monkeypatch.setenv('BLOG_DATA', str(tmp_path))
-    app = create_app({'TESTING': True, 'SETUP_TOKEN': 'test-token', 'SECRET_KEY': 'x' * 32})
+    app = create_app({'TESTING': True, 'SETUP_TOKEN': 'test-token', 'SECRET_KEY': 'x' * 32, 'SAMPLE_POST': False})
     return app
 
 

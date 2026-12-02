@@ -6,4 +6,4 @@ os.environ.setdefault('BLOG_DATA', str(Path(__file__).resolve().parent / 'data-q
 
 from app import create_app  # noqa: E402
 
-app = create_app()
+app = create_app({'SAMPLE_POST': False})  # the QA data is exactly what `flask seed` writes

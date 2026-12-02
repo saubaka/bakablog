@@ -6,7 +6,7 @@
 # covered by other windows). A WebKit window opens for the length of the recording and closes again.
 #   qa/perf/webkit/run.sh <out dir> <seconds> '<steps json>' [upstream, default the QA site]
 #   steps: [["selector", ms], ["!selector", ms], ["@/path", ms], ...]  (! scrolls it into view instead of clicking,
-#          @ follows a link to that path, e.g. a missing page)
+#          @ follows a link to that path, e.g. a missing page; "~600" scrolls 600 px further smoothly, "#0" jumps there)
 #   then: .venv/bin/python qa/perf/webkit/timeline.py <out dir>     (bursts of change, biggest one-frame jumps, stalls)
 #         .venv/bin/python qa/perf/webkit/sheet.py <out dir> <png> <from ms> <to ms>
 set -u

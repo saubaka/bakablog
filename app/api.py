@@ -430,6 +430,7 @@ def clean_pages(p: dict) -> dict:
         raise ValueError('格式不对')
     b, s, lo, th = p.get('blog') or {}, p.get('search') or {}, p.get('lost') or {}, p.get('theme') or {}
     fx = th.get('fx') if isinstance(th.get('fx'), dict) else cur['theme'].get('fx', {})
+    sc = th.get('scroll') if isinstance(th.get('scroll'), dict) else (cur['theme'].get('scroll') or {})
     base_cur = cur['theme'].get('cursor') or settings.DEFAULTS['pages']['theme']['cursor']
     cur_cfg = clean_cursor(th.get('cursor'), base_cur) if isinstance(th.get('cursor'), dict) else clean_cursor(base_cur)
     base_boot = cur['theme'].get('boot') or settings.DEFAULTS['pages']['theme']['boot']
@@ -447,6 +448,9 @@ def clean_pages(p: dict) -> dict:
                   'font': th.get('font') if th.get('font') in ('sans', 'kai') else 'sans',
                   'motion': th.get('motion') if th.get('motion') in ('full', 'lite', 'off') else 'full',
                   'fx': {'hearts': bool(fx.get('hearts', True)), 'petals': bool(fx.get('petals', False)), 'boot': bool(fx.get('boot', False)), 'cursor': bool(fx.get('cursor', True))},
+                  'scroll': {'mode': sc.get('mode') if sc.get('mode') in ('off', 'enter', 'both') else 'both',
+                             'style': sc.get('style') if sc.get('style') in ('rise', 'zoom', 'fade') else 'rise',
+                             'amp': sc.get('amp') if sc.get('amp') in ('s', 'm', 'l') else 'm'},
                   'cursor': cur_cfg, 'boot': boot_cfg},
     }
     seen = set()
@@ -553,7 +557,7 @@ def dashboard():
     pages_cfg = settings.get('pages')
     post_counts = posts.list_admin('all')['counts']
     total_words = con.execute('SELECT COALESCE(SUM(words), 0) FROM posts WHERE deleted_at IS NULL').fetchone()[0]
-    recent_rows = con.execute('SELECT * FROM posts WHERE deleted_at IS NULL ORDER BY updated_at DESC, id DESC LIMIT 5').fetchall()
+    recent_rows = con.execute('SELECT * FROM posts WHERE deleted_at IS NULL ORDER BY updated_at DESC, id DESC LIMIT 6').fetchall()
     recent_posts = []
     for r in recent_rows:
         st = posts.effective(r)

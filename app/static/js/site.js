@@ -52,10 +52,51 @@
     const els = $$('[data-in]:not(.in)', scope)
     let i = 0
     /* measure them all, then start them: measuring between starts would lay the page out once per element */
-    const vh = innerHeight, seen = els.map((el) => { const b = el.getBoundingClientRect(); return b.top < vh * .95 && b.bottom > 0 })
-    els.forEach((el, j) => {
-      if (seen[j]) { el.style.setProperty('--d', Math.min(i++, 8) * 50 + 'ms'); el.classList.add('in') } else pending.add(el)
+    const vh = innerHeight, band = sfxOn ? sfxBand() : 0, fits = els.map((el) => sfxOn && sfxFits(el))
+    const seen = els.map((el, j) => {
+      const b = el.getBoundingClientRect()
+      return fits[j] ? b.top < vh - band && b.bottom > band : b.top < vh * .95 && b.bottom > 0
     })
+    els.forEach((el, j) => {
+      if (seen[j]) { el.style.setProperty('--d', Math.min(i++, 8) * 50 + 'ms'); el.classList.add('in'); if (fits[j]) handOver(el) }
+      else if (fits[j]) el.classList.add('in', 'sv')
+      else pending.add(el)
+    })
+  }
+
+  /* ---- scrolling in and out (theme → 滚动动效; site.css "scrolling in and out") ----------------------------------
+     A block rises out of a fade as it comes up at the bottom of the screen and lifts away as it leaves at the top, each
+     time, either way; CSS scroll-driven animations do it, so no script runs while scrolling. Blocks on screen when a page
+     opens rise in as before and hand over (.sv) once that is over. Left out: what has its own scroll motion (the cover,
+     the stacked cards, anything sticky) and what sits in a box of its own that scrolls or clips, where the timeline
+     would follow that box instead of the screen; those keep the one-time entrance. */
+  const SFX = root.dataset.sfx || 'both'
+  const sfxOn = SFX !== 'off' && !calm && !!(window.CSS && CSS.supports('animation-timeline: view()'))
+  if (sfxOn) root.classList.add('sfx')
+  /* the band at either edge where a block is on its way in or out: --sfx-d in site.css */
+  const sfxBand = () => { const [part, most] = { s: [.16, 120], l: [.28, 220] }[root.dataset.sfxAmp] || [.22, 170]; return Math.min(innerHeight * part, most) }
+  const boxes = new WeakMap()
+  const sfxFits = (el) => {
+    if (el.closest('.hero, .toc, .nc-stack')) return false
+    const pos = getComputedStyle(el).position
+    if (pos === 'sticky' || pos === 'fixed') return false
+    for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+      let box = boxes.get(a)
+      if (box === undefined) { const cs = getComputedStyle(a); box = /auto|scroll|hidden/.test(cs.overflowX + ' ' + cs.overflowY); boxes.set(a, box) }
+      if (box) return false
+    }
+    return true
+  }
+  /* after its entrance (or the quick fade when coming back), a block on screen is handed to the scroll; an entrance
+     swapped for another one on the way (.seen) is waited for again */
+  const handOver = (el) => {
+    const step = () => {
+      if (!el.isConnected || el.classList.contains('sv')) return
+      const run = el.getAnimations ? el.getAnimations().filter((x) => window.CSSAnimation && x instanceof CSSAnimation && x.playState !== 'finished') : []
+      if (!run.length) { el.classList.add('sv'); return }
+      Promise.all(run.map((x) => x.finished)).then(step, () => requestAnimationFrame(step))
+    }
+    requestAnimationFrame(step)
   }
   onFrame(() => {
     if (!pending.size) return
@@ -700,18 +741,126 @@
       }
     })
   }
-  if (FX.includes('petals') && !calm && !lite && !preview) {
+  if (FX.includes('petals') && !calm && !lite && !preview) petals()
+
+  /* ---- falling petals (theme → 全站特效 → 落樱) ----------------------------------------------------------------------
+     A petal's whole fall is worked out once when it sets off, from a small model of a light plate in moving air, and
+     then played as one compositor animation of its transform; nothing runs per frame on the page. In the model:
+     - most petals rock like a falling leaf: they swing from side to side along a shallow arc, banking into each swing,
+       slowing at the end of it and sometimes lifting a little before they turn back; some tumble over and over and slide
+       off to one side as they go; a whole blossom now and then, heavier, spins as it drops;
+     - each one hangs at its own tilt and slowly turns about the vertical, so it shows its paler back now and then;
+     - the air: a breeze that comes and goes, now and then a gust that is a little stronger higher up, sweeps petals along
+       and makes them flutter faster; a petal takes a moment to catch up with it (lighter ones sooner) and leans into it
+       meanwhile; the air is a function of the clock, so every petal on screen feels the same gust at the same time;
+     - nearer petals are larger, quicker and clearer. */
+  function petals() {
+    const R = (a, b) => a + Math.random() * (b - a), pick = (xs) => xs[Math.floor(Math.random() * xs.length)]
+    const D = Math.PI / 180, CAM = -20
+    /* shapes: a notched petal, a slim curled one, a round one (20 × 24, base at the bottom) and a small blossom */
+    const SHAPE = {
+      a: ['M10 23.5C6.2 21.4 2.2 16.6 1.6 11.2 1.1 6.6 3.4 2.6 7 1.6 8.1 1.3 9 1.9 10 3.6 11 1.9 11.9 1.3 13 1.6 16.6 2.6 18.9 6.6 18.4 11.2 17.8 16.6 13.8 21.4 10 23.5Z', 'M10 21.6C9.8 16 9.9 10.6 10 6.2'],
+      b: ['M9 23.5C6 20.5 3.6 15.4 3.8 10.4 4 5.8 6.6 2.2 10.2 1.4 11.3 1.2 12 1.9 12.6 3.4 13.4 2.2 14.3 1.9 15.2 2.4 17.4 4.6 17.2 10 15.4 14.6 13.8 18.8 11.4 22 9 23.5Z', 'M9.3 21.6C10.4 16 11.6 10.2 12.3 5.8'],
+      c: ['M10 23.5C5 21.8 1 17.6.8 12 .6 6.4 3.6 2.2 8 1.8 8.9 1.7 9.5 2.1 10 2.9 10.5 2.1 11.1 1.7 12 1.8 16.4 2.2 19.4 6.4 19.2 12 19 17.6 15 21.8 10 23.5Z', 'M10 21.6C9.9 16.4 10 11 10 5.4'],
+    }
+    const ONE = 'M0-.4C-3.4-1.6-5.8-5-5.4-8.2-5.1-10.6-3.2-11.8-1.3-11.6-.5-11.5-.1-11 0-10.2 .1-11 .5-11.5 1.3-11.6 3.2-11.8 5.1-10.6 5.4-8.2 5.8-5 3.4-1.6 0-.4Z'
+    const FLOWER = [0, 72, 144, 216, 288].map((r) => `<path d="${ONE}" transform="rotate(${r})"/>`).join('')
+    const face = (k, tone, back) => k === 'f'
+      ? `<svg viewBox="-12 -12 24 24"><g fill="url(#pt-${back ? 'k' : 'r'})">${FLOWER}</g><circle r="2" fill="url(#pt-o)"/></svg>`
+      : `<svg viewBox="0 0 20 24"><path d="${SHAPE[k][0]}" fill="url(#pt-${back ? 'k' : tone})"/>${back ? '' : `<path class="petal__v" d="${SHAPE[k][1]}"/>`}</svg>`
     const box = document.createElement('div')
     box.className = 'petals'; box.setAttribute('aria-hidden', 'true')
-    const n = innerWidth <= 640 ? 10 : 18
+    const stop = (o, v) => `<stop offset="${o}" stop-color="var(--pink-${v})"/>`
+    box.innerHTML = `<svg class="petals__defs" width="0" height="0" focusable="false"><defs>
+      <linearGradient id="pt-a" x1="0" y1="1" x2="0" y2="0">${stop(0, 300)}${stop(.7, 300)}${stop(1, 200)}</linearGradient>
+      <linearGradient id="pt-b" x1="0" y1="1" x2="0" y2="0">${stop(0, 300)}${stop(.45, 200)}${stop(1, 200)}</linearGradient>
+      <linearGradient id="pt-k" x1="0" y1="1" x2="0" y2="0">${stop(0, 300)}${stop(1, 100)}</linearGradient>
+      <radialGradient id="pt-r">${stop(.2, 300)}${stop(.75, 300)}${stop(1, 200)}</radialGradient>
+      <radialGradient id="pt-o">${stop(0, 50)}${stop(1, 100)}</radialGradient></defs></svg>`
+
+    /* the air, in px/s across the screen, at a time on the petals' own clock and a height on the screen */
+    const dir = Math.random() < .5 ? -1 : 1, ph = [R(0, 6.3), R(0, 6.3), R(0, 6.3)], seed = R(0, 1000)
+    const hash = (n) => { const v = Math.sin(n * 127.1 + seed) * 43758.5453; return v - Math.floor(v) }
+    const GL = 9
+    const gust = (T) => {
+      let g = 0
+      for (let k = Math.floor(T / GL) - 1; k <= Math.floor(T / GL); k++) {
+        if (hash(k) > .5) continue
+        const s = k * GL + hash(k + .3) * (GL - 4), d = 2.5 + hash(k + .7) * 2, u = (T - s) / d
+        if (u <= 0 || u >= 1) continue
+        g += dir * (28 + 40 * hash(k + .9)) * (u < .35 ? Math.sin(Math.PI * u / .7) ** 2 : Math.cos(Math.PI * (u - .35) / 1.3) ** 2)
+      }
+      return g
+    }
+    const breeze = (T) => dir * (12 + 8 * Math.sin(T * 2 * Math.PI / 47 + ph[0])) + 9 * Math.sin(T * 2 * Math.PI / 15.7 + ph[1]) + 4 * Math.sin(T * 2 * Math.PI / 6.1 + ph[2])
+
+    /* the clock stops while the page is out of sight, and the petals with it, so they do not all set off again together */
+    let away = 0, hidAt = 0
+    const clock = () => (performance.now() - away) / 1000
+    const all = []
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) { hidAt = performance.now(); all.forEach((x) => x.a && x.a.pause()) }
+      else { away += performance.now() - hidAt; all.forEach((x) => x.a && x.a.play()) }
+    })
+
+    function fall(el, first) {
+      const W = innerWidth, H = innerHeight, z = Math.random() ** 1.4
+      const kind = Math.random() < .1 ? 'flower' : Math.random() < .22 ? 'tumble' : 'rock'
+      const shape = kind === 'flower' ? 'f' : pick(['a', 'a', 'b', 'c'])
+      const w = kind === 'flower' ? (14 + 9 * z) * R(.9, 1.1) : (11 + 11 * z) * R(.88, 1.12), h = kind === 'flower' ? w : w * 1.2
+      el.style.cssText = `--w:${w.toFixed(1)}px;--h:${h.toFixed(1)}px;--o:${(.78 + .22 * z).toFixed(2)}`
+      el.innerHTML = face(shape, Math.random() < .65 ? 'a' : 'b') + face(shape, '', true)
+      const vm = (40 + 36 * z) * R(.9, 1.12) * (kind === 'flower' ? 1.3 : kind === 'tumble' ? 1.12 : 1)
+      const al = R(-75, 75) * D, ca = Math.cos(al)
+      const om = kind === 'tumble' ? pick([-1, 1]) * R(2.6, 4.2) : kind === 'flower' ? R(2.6, 3.4) : R(2.3, 3.6)
+      const amp = kind === 'flower' ? R(4, 9) : (18 + 26 * z) * R(.7, 1.2)
+      const lift = kind === 'flower' ? 0 : vm * R(.35, .85) / om
+      const bm = kind === 'flower' ? R(6, 12) : R(22, 42), pitch = kind === 'flower' ? R(40, 62) : R(32, 64)
+      const yaw = pick([-1, 1]) * (kind === 'flower' ? R(60, 140) : R(6, 30)), gm = R(0, 360)
+      const drift = kind === 'tumble' ? Math.sign(om) * R(.35, .6) * vm * ca : 0, tau = kind === 'flower' ? 1.1 : R(.45, .9), q = R(0, 6.3)
+      let x = R(-.08, 1.08) * W, y = first ? R(-.05, .9) * H : -h - R(10, 50)
+      /* start upwind, so the breeze carries it across the screen rather than off it */
+      if (!first) x -= dir * R(0, Math.min(W * .3, 260))
+      const T0 = clock(), dt = 1 / 60, keys = []
+      let t = 0, ax = breeze(T0) + gust(T0), ay = 0, f = R(0, 6.3), yw = R(0, 360)
+      for (let i = 0; i < 60 * 70; i++, t += dt) {
+        const T = T0 + t, g = gust(T), hx = 1 + .3 * (1 - Math.min(1, Math.max(0, y / H))), wx = (breeze(T) + g) * hx
+        ax += (wx - ax) * dt / tau
+        ay += (-.15 * Math.abs(g) - ay) * dt / tau
+        const o = om * (1 + Math.min(.6, Math.abs(wx - ax) / 80 + Math.abs(g) / 200))
+        f += o * dt
+        let dx, dy, bank
+        if (kind === 'tumble') {
+          bank = f / D
+          dx = ax + drift * (1 + .3 * Math.sin(2 * f)); dy = vm * (1 + .22 * Math.cos(2 * f)) + ay
+        } else {
+          const a = amp * (.8 + .2 * Math.sin(.31 * T + q))
+          bank = -bm * Math.sin(f)
+          dx = ax + a * ca * Math.cos(f) * o; dy = vm + ay - lift * o * Math.sin(2 * f)
+        }
+        bank += Math.max(-20, Math.min(20, (wx - ax) * .35))
+        x += dx * dt; y += dy * dt; yw += yaw * dt
+        if (i % 5 === 0) keys.push({ transform: `translate(${(x - w / 2).toFixed(1)}px,${(y - h / 2).toFixed(1)}px) rotateX(${CAM}deg) rotateY(${(al / D).toFixed(1)}deg) rotateZ(${bank.toFixed(1)}deg) rotateY(${(yw - al / D).toFixed(1)}deg) rotateX(${pitch.toFixed(1)}deg) rotateZ(${gm.toFixed(1)}deg)` })
+        if (y > H + h + 20 || (x < -w - 140 && dx < 0) || (x > W + w + 140 && dx > 0)) break
+      }
+      const rec = all.find((r) => r.el === el)
+      if (keys.length < 2) { setTimeout(() => fall(el, false), 1000); return }
+      if (rec.a) rec.a.cancel()
+      const an = el.animate(keys, { duration: (keys.length - 1) * 5000 / 60, easing: 'linear', fill: 'forwards' })
+      if (document.hidden) an.pause()
+      rec.a = an
+      an.onfinish = () => fall(el, false)
+    }
+    const n = innerWidth > 1100 ? 20 : innerWidth > 640 ? 14 : 10
     for (let i = 0; i < n; i++) {
-      const p = document.createElement('span')
-      p.className = 'petal'
-      p.style.cssText = `--x:${Math.random() * 100}%;--t:${9 + Math.random() * 7}s;--dl:${-Math.random() * 16}s;--s:${12 + Math.random() * 10}px;--pk:var(${['--a3', '--a3', '--a1', '--p-soft'][i % 4]})`
-      p.innerHTML = `<i>${i % 3 ? '✿' : '❀'}</i>`
-      box.appendChild(p)
+      const el = document.createElement('span')
+      el.className = 'petal'
+      box.appendChild(el)
+      all.push({ el, a: null })
     }
     document.body.appendChild(box)
+    /* one petal per task, so working out their falls never holds up a frame of the opening */
+    all.forEach((r, i) => setTimeout(() => fall(r.el, true), 120 + i * 40))
   }
 
   window.BB = { toast: (text) => {

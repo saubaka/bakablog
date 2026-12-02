@@ -1,0 +1,388 @@
+{
+ "title": "*测试文章",
+ "excerpt": "*测试文章",
+ "seo_desc": "*测试内容",
+ "pinned": true,
+ "blocks": [
+  {
+   "type": "h3",
+   "text": "这是小标题"
+  },
+  {
+   "type": "p",
+   "html": "<b>加粗</b>、<i>倾斜</i>、<u>下划线</u>、<s>删掉</s>、<mark>高亮</mark> 、 <code>代码</code>。"
+  },
+  {
+   "type": "p",
+   "html": ""
+  },
+  {
+   "type": "p",
+   "html": ""
+  },
+  {
+   "type": "p",
+   "html": "下面介个是换行线～（可以自定义样式嗷）"
+  },
+  {
+   "type": "divider",
+   "style": "dots"
+  },
+  {
+   "type": "h2",
+   "text": "列表（3种样式）"
+  },
+  {
+   "type": "ul",
+   "items": [
+    "元素1",
+    "元素2",
+    "元素3"
+   ]
+  },
+  {
+   "type": "ol",
+   "items": [
+    "元素1",
+    "元素2",
+    "元素3"
+   ]
+  },
+  {
+   "type": "todo",
+   "items": [
+    {
+     "html": "元素1",
+     "done": true
+    },
+    {
+     "html": "元素2",
+     "done": true
+    },
+    {
+     "html": "元素3",
+     "done": false
+    }
+   ]
+  },
+  {
+   "type": "divider",
+   "style": "line"
+  },
+  {
+   "type": "h2",
+   "text": "引用和提示"
+  },
+  {
+   "type": "quote",
+   "html": "笨蛋？！"
+  },
+  {
+   "type": "callout",
+   "html": "Tips！",
+   "style": "tip"
+  },
+  {
+   "type": "callout",
+   "html": "提示",
+   "style": "info"
+  },
+  {
+   "type": "callout",
+   "html": "以上内容就完成啦",
+   "style": "ok"
+  },
+  {
+   "type": "callout",
+   "html": "警告喵！",
+   "style": "warn"
+  },
+  {
+   "type": "h2",
+   "text": "代码"
+  },
+  {
+   "type": "code",
+   "code": "def cocoa(spoons=2):\n    return \"☕\" * spoons\n\nprint(cocoa())",
+   "lang": "python"
+  },
+  {
+   "type": "code",
+   "code": "# 很长的一行，可以左右滑\ncurl -s https://blog.saubaka.com/robots.txt | grep -i sitemap | awk '{ print $2 }' | xargs -I{} echo \"找到啦：{}\"",
+   "lang": "bash"
+  },
+  {
+   "type": "divider",
+   "style": "wave"
+  },
+  {
+   "type": "h2",
+   "text": "图片"
+  },
+  {
+   "type": "img",
+   "src": "https://blog.saubaka.com/media/2026/12/86fff02d0912aa2a.webp",
+   "w": 1536,
+   "h": 1538,
+   "caption": "满满一行",
+   "alt": "",
+   "size": 100,
+   "align": "center",
+   "wrap": false,
+   "wide": false,
+   "crop": null
+  },
+  {
+   "type": "img",
+   "src": "https://blog.saubaka.com/media/2026/12/3e77c0f44d6617e5.webp",
+   "w": 2048,
+   "h": 1229,
+   "caption": "加宽",
+   "alt": "",
+   "size": 100,
+   "align": "center",
+   "wrap": false,
+   "wide": true,
+   "crop": null
+  },
+  {
+   "type": "img",
+   "src": "https://blog.saubaka.com/media/2026/12/c175e0002d443a44.webp",
+   "w": 2048,
+   "h": 2048,
+   "caption": "缩小，居中",
+   "alt": "",
+   "size": 60,
+   "align": "center",
+   "wrap": false,
+   "wide": false,
+   "crop": null
+  },
+  {
+   "type": "img",
+   "src": "https://blog.saubaka.com/media/2026/12/1076f535f502449e.webp",
+   "w": 992,
+   "h": 1400,
+   "caption": "靠左",
+   "alt": "",
+   "size": 50,
+   "align": "left",
+   "wrap": false,
+   "wide": false,
+   "crop": null
+  },
+  {
+   "type": "img",
+   "src": "https://blog.saubaka.com/media/2026/12/6690534325b235be.webp",
+   "w": 992,
+   "h": 1400,
+   "caption": "靠右",
+   "alt": "",
+   "size": 50,
+   "align": "right",
+   "wrap": false,
+   "wide": false,
+   "crop": null
+  },
+  {
+   "type": "img",
+   "src": "https://blog.saubaka.com/media/2026/12/0af25fa84d68fc29.webp",
+   "w": 2048,
+   "h": 2048,
+   "caption": "裁了一小块",
+   "alt": "",
+   "size": 70,
+   "align": "center",
+   "wrap": false,
+   "wide": false,
+   "crop": {
+    "x": 0.3,
+    "y": 0.08,
+    "w": 0.52,
+    "h": 0.42
+   }
+  },
+  {
+   "type": "h3",
+   "text": "文字环绕"
+  },
+  {
+   "type": "img",
+   "src": "https://blog.saubaka.com/media/2026/12/1d8deed4c9d4fc85.webp",
+   "w": 2048,
+   "h": 1024,
+   "caption": "",
+   "alt": "",
+   "size": 30,
+   "align": "left",
+   "wrap": true,
+   "wide": false,
+   "crop": null
+  },
+  {
+   "type": "p",
+   "html": "图片靠左，字会从右边绕过去"
+  },
+  {
+   "type": "p",
+   "html": "注意！手机上放不下，图片会自己占一行"
+  },
+  {
+   "type": "h3",
+   "text": "换一边"
+  },
+  {
+   "type": "img",
+   "src": "https://blog.saubaka.com/media/2026/12/699090fa7babcab9.webp",
+   "w": 2048,
+   "h": 2048,
+   "caption": "",
+   "alt": "",
+   "size": 30,
+   "align": "right",
+   "wrap": true,
+   "wide": false,
+   "crop": {
+    "x": 0.05,
+    "y": 0.2,
+    "w": 0.9,
+    "h": 0.45
+   }
+  },
+  {
+   "type": "p",
+   "html": "靠右也一样，规则同上"
+  },
+  {
+   "type": "h2",
+   "text": "图片组"
+  },
+  {
+   "type": "p",
+   "html": "两张、三张、四张一排。"
+  },
+  {
+   "type": "gallery",
+   "media": [
+    {
+     "src": "https://blog.saubaka.com/media/2026/12/1076f535f502449e.webp",
+     "w": 992,
+     "h": 1400
+    },
+    {
+     "src": "https://blog.saubaka.com/media/2026/12/6690534325b235be.webp",
+     "w": 992,
+     "h": 1400
+    }
+   ],
+   "cols": 2
+  },
+  {
+   "type": "gallery",
+   "media": [
+    {
+     "src": "https://blog.saubaka.com/media/2026/12/38f42999b2a143dc.webp",
+     "w": 1536,
+     "h": 1536
+    },
+    {
+     "src": "https://blog.saubaka.com/media/2026/12/9b440a38815bee93.webp",
+     "w": 2048,
+     "h": 2048
+    },
+    {
+     "src": "https://blog.saubaka.com/media/2026/12/995a41cf90fcc190.webp",
+     "w": 2048,
+     "h": 2048
+    }
+   ],
+   "cols": 3
+  },
+  {
+   "type": "gallery",
+   "media": [
+    {
+     "src": "https://blog.saubaka.com/media/2026/12/c10d5edfc88bb1b6.webp",
+     "w": 2048,
+     "h": 2048
+    },
+    {
+     "src": "https://blog.saubaka.com/media/2026/12/a479b8f7a9f54bff.webp",
+     "w": 2048,
+     "h": 2048
+    },
+    {
+     "src": "https://blog.saubaka.com/media/2026/12/8236effc0a6d8e55.webp",
+     "w": 1463,
+     "h": 2048
+    },
+    {
+     "src": "https://blog.saubaka.com/media/2026/12/0bb4b7f4156c7ff1.webp",
+     "w": 1536,
+     "h": 2048
+    }
+   ],
+   "cols": 4
+  },
+  {
+   "type": "h2",
+   "text": "表格"
+  },
+  {
+   "type": "table",
+   "rows": [
+    [
+     "喝的",
+     "甜不甜",
+     "什么时候喝"
+    ],
+    [
+     "热可可",
+     "<b>很甜</b>",
+     "冬天"
+    ],
+    [
+     "汽水",
+     "甜，会<mark>冒泡</mark>",
+     "夏天"
+    ]
+   ],
+   "head": true
+  },
+  {
+   "type": "table",
+   "rows": [
+    [
+     "猫",
+     "喵"
+    ],
+    [
+     "狗",
+     "汪"
+    ]
+   ],
+   "head": false
+  },
+  {
+   "type": "h2",
+   "text": "折叠和视频"
+  },
+  {
+   "type": "fold",
+   "summary": "点我展开",
+   "html": "点开的是笨蛋！"
+  },
+  {
+   "type": "video",
+   "url": "https://www.youtube.com/watch?v=YN9mIFPhTbU&list=RDYN9mIFPhTbU&index=1"
+  },
+  {
+   "type": "p",
+   "html": "以上就是测试内容哦，下次见啦～！"
+  },
+  {
+   "type": "p",
+   "html": ""
+  }
+ ]
+}

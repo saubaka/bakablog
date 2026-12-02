@@ -579,6 +579,35 @@
   .js [data-in="blur"].in { animation: blur-in 800ms var(--ease-out) var(--d, 0ms) backwards, blur-in-f 800ms var(--ease-out) var(--d, 0ms) backwards; }
   .js .nc-card[data-in].in { animation: stack-in 1.05s var(--ease-out) var(--d, 0ms) backwards; }
   .js [data-in].in.seen { animation: fade-in 260ms var(--ease-fade) backwards; }
+  /* ---- scrolling in and out (theme → 滚动动效; site.js "scrolling in and out") -------------------------------------
+     Tied to the scroll, not to the clock: a block comes up out of a fade while its top is in the last --sfx-d of the
+     screen, and lifts away into one while its bottom is in the first --sfx-d; scrolling back plays it backwards. Only
+     opacity, translate and scale move, and nothing runs while the page stands still. site.js puts .sv on a block once
+     its first entrance is over (or at once, for a block not on screen yet), so the two never pull at it together.
+     The band is also in site.js (sfxBand): keep them the same. */
+  :root { --sfx-y: 26px; --sfx-s: .97; --sfx-d: min(22vh, 170px); --sfx-ty: var(--sfx-y); --sfx-sc: var(--sfx-s); }
+  :root[data-sfx-amp="s"] { --sfx-y: 14px; --sfx-s: .985; --sfx-d: min(16vh, 120px); }
+  :root[data-sfx-amp="l"] { --sfx-y: 44px; --sfx-s: .94; --sfx-d: min(28vh, 220px); }
+  :root[data-sfx-style="zoom"] { --sfx-ty: calc(var(--sfx-y) * .3); --sfx-sc: calc(var(--sfx-s) - .06); }
+  :root[data-sfx-style="fade"], :root[data-motion="lite"] { --sfx-ty: 0px; --sfx-sc: 1; }
+  @keyframes sfx-in { from { opacity: 0; translate: 0 var(--sfx-ty); scale: var(--sfx-sc); } }
+  @keyframes sfx-out { to { opacity: 0; translate: 0 calc(var(--sfx-ty) * -1); scale: var(--sfx-sc); } }
+  @supports (animation-timeline: view()) {
+    /* a time of 1 ms stands for "the whole range" where auto is not known yet; easing out on the way in, so a block
+       settles as it arrives, and in on the way out, so it stays readable until it is nearly gone */
+    :root.sfx [data-in].in.sv {
+      animation: sfx-in 1ms cubic-bezier(.22, .7, .3, 1) both, sfx-out 1ms cubic-bezier(.6, 0, .8, .4) forwards;
+      animation-duration: auto, auto;
+      animation-timeline: view(), view();
+      animation-range: entry 0% entry var(--sfx-d), exit calc(100% - var(--sfx-d)) exit 100%;
+    }
+    :root.sfx[data-sfx="enter"] [data-in].in.sv {
+      animation: sfx-in 1ms cubic-bezier(.22, .7, .3, 1) both;
+      animation-duration: auto;
+      animation-timeline: view();
+      animation-range: entry 0% entry var(--sfx-d);
+    }
+  }
   /* the editor's preview drawn again after a change (site.js, home-reload): everything as it stands, nothing played in
      again; the slow zoom keeps going (site.js carries on its time) */
   #view.again [data-in], #view.again .hero--cover .cover__bg, #view.again .hero--cover .cover__shade, #view.again .hero--cover .cap,
@@ -640,6 +669,9 @@
   .lightbox .art.pic { aspect-ratio: auto; max-height: 86vh; }
   .fig .art.pic { aspect-ratio: auto; background: var(--surface-2); }
   .fig .art.pic img { height: auto; max-height: 70vh; object-fit: contain; }
+  /* a crop of a linked picture: the box has the crop's shape and the whole picture is placed inside it (render._framed) */
+  .fig .art.pic.crop-view { cursor: default; }
+  .fig .art.pic.crop-view img { position: absolute; max-width: none; max-height: none; height: auto; object-fit: fill; }
 
   /* more blocks in articles */
   .prose h3 { margin-top: 1.8em; font-size: 20px; scroll-margin-top: 96px; }
@@ -1025,11 +1057,15 @@
 
   /* ---- effects chosen in the admin: hearts on click, falling petals, a loading screen once per visit ------------- */
   .pfx { position: fixed; z-index: 75; left: 0; top: 0; pointer-events: none; font: 700 var(--s, 16px)/1 var(--font-body); color: var(--c); }
-  .petals { position: fixed; z-index: 35; inset: 0; pointer-events: none; overflow: hidden; }
-  .petal { position: absolute; top: -40px; left: var(--x); animation: fall var(--t) linear infinite; animation-delay: var(--dl); }
-  .petal i { display: block; font-style: normal; font-size: var(--s); line-height: 1; color: var(--pk); opacity: .8; animation: sway calc(var(--t) / 3) ease-in-out infinite alternate; }
-  @keyframes fall { to { translate: 0 calc(100vh + 80px); } }
-  @keyframes sway { from { translate: -24px 0; rotate: -30deg; } to { translate: 24px 0; rotate: 40deg; } }
+  /* petals: site.js "falling petals" moves each one; two faces, the back one paler, turned away until the petal flips
+     (opacity sits on the faces: on the petal itself it would flatten it and both faces would show) */
+  .petals { position: fixed; z-index: 35; inset: 0; pointer-events: none; overflow: hidden; animation: petals-in 1.6s var(--ease-out) both; }
+  .petals__defs { position: absolute; }
+  .petal { position: absolute; left: 0; top: 0; width: var(--w); height: var(--h); transform-style: preserve-3d; will-change: transform; }
+  .petal svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; opacity: var(--o); -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+  .petal svg + svg { transform: rotateY(180deg); }
+  .petal__v { fill: none; stroke: var(--pink-50); stroke-width: .7; stroke-linecap: round; opacity: .8; }
+  @keyframes petals-in { from { opacity: 0; } }
   .boot { position: fixed; z-index: 95; inset: 0; display: grid; place-items: center; background: var(--bbg, var(--bg)); --bd: 1s; animation: boot-out .45s var(--bd) var(--ease-out) forwards; }
   .boot[data-sp="s"] { --bd: .7s; } .boot[data-sp="m"] { --bd: 1s; } .boot[data-sp="l"] { --bd: 1.4s; }
   .boot[data-be="lift"] { animation-name: boot-out-lift; }

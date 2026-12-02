@@ -6,7 +6,7 @@ import math
 import click
 from PIL import Image, ImageDraw
 
-from . import auth, backup, db, media, posts, settings
+from . import auth, backup, db, media, posts, sample, settings
 
 # the site palette: light blue first, soft grey, white, and the white-pink of the reference panel's background as a touch
 B50, B100, B200, B300, B400, B500 = (246, 250, 254), (234, 244, 252), (217, 236, 250), (193, 223, 246), (168, 210, 243), (140, 194, 238)
@@ -193,7 +193,8 @@ def register(app):
         """Fill an empty database with sample posts and covers (for local preview and QA). Danmaku stays off, as on a
         new site, unless --danmaku."""
         con = db.get()
-        if con.execute('SELECT COUNT(*) FROM posts').fetchone()[0]:
+        # the post a new site starts with does not count
+        if con.execute('SELECT COUNT(*) FROM posts WHERE id != ?', (sample.post_id(),)).fetchone()[0]:
             raise click.ClickException('库里已经有文章了')
         covers = {n: media.save_upload(art(n), name=f'cover-{n}.png')['id'] for n in range(1, 9)}
         figure = media.save_upload(art(4), name='spring-figure.png')['id']

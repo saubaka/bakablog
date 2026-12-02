@@ -1,7 +1,7 @@
 # A local proxy in front of the QA site for the WebKit recordings (run.sh). Full page loads get one more script,
 # /__h.js, that waits 5 s and then plays the steps: each step clicks a selector, or scrolls it into view when it starts
-# with "!", or follows a link to the path after "@" (made on the page for it, as a missing page has no link), and waits
-# the given ms. The script reports the window's place and each step to /__log, written to the log.
+# with "!", or follows a link to the path after "@" (made on the page for it, as a missing page has no link), or scrolls
+# the page by "~<px>" (smoothly) or to "#<px>", and waits the given ms. The script reports the window's place and each step to /__log, written to the log.
 # python proxy.py <port> <upstream> <steps json> <log file>
 import sys
 import urllib.error
@@ -12,12 +12,18 @@ PORT, UP, STEPS, LOG = int(sys.argv[1]), sys.argv[2], sys.argv[3], open(sys.argv
 JS = """
 (() => {
   const log = (m) => fetch('/__log', { method: 'POST', body: JSON.stringify({ m, t: Date.now() }) })
-  log({ x: screenX, y: screenY, ow: outerWidth, oh: outerHeight, iw: innerWidth, ih: innerHeight })
+  log({ x: screenX, y: screenY, ow: outerWidth, oh: outerHeight, iw: innerWidth, ih: innerHeight, sdt: CSS.supports('animation-timeline: view()') })
   const steps = %s
   let i = 0
   setTimeout(function next() {
     if (i >= steps.length) { log('done'); return }
     const [sel, wait] = steps[i++]
+    /* "~600" scrolls 600 px further, smoothly ("~-600" back up); "#0" jumps to that place */
+    if (sel[0] === '~' || sel[0] === '#') {
+      log('scrollby ' + sel)
+      if (sel[0] === '~') scrollBy({ top: +sel.slice(1), behavior: 'smooth' }); else scrollTo(0, +sel.slice(1))
+      setTimeout(next, wait); return
+    }
     const scroll = sel[0] === '!'
     let el
     if (sel[0] === '@') { el = document.createElement('a'); el.href = sel.slice(1); document.querySelector('#view').append(el) }

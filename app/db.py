@@ -91,11 +91,14 @@ def migrate(con: sqlite3.Connection) -> None:
     con.execute("UPDATE meta SET value = '3' WHERE key = 'schema' AND value IN ('1', '2')")
 
 
-def init_app(app):
+def init_app(app) -> bool:
+    """Create or upgrade the schema; True when the database was made just now (a new site)."""
     app.teardown_appcontext(close)
     con = connect(app.config['DATABASE'])
     con.executescript(SCHEMA)
     migrate(con)
-    con.execute("INSERT OR IGNORE INTO meta(key, value) VALUES ('schema', '3')")
+    new = con.execute("INSERT OR IGNORE INTO meta(key, value) VALUES ('schema', '3')").rowcount == 1
+    new = new and not con.execute('SELECT 1 FROM posts LIMIT 1').fetchone()
     con.commit()
     con.close()
+    return new

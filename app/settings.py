@@ -32,6 +32,8 @@ DEFAULTS = {
         'theme': {
             'primary': '#8CC2EE', 'font': 'sans', 'motion': 'full',
             'fx': {'hearts': True, 'petals': False, 'boot': False, 'cursor': True},
+            # blocks fade in as they come up from the bottom of the screen and out as they leave at the top
+            'scroll': {'mode': 'both', 'style': 'rise', 'amp': 'm'},
             'cursor': {
                 'ring_on': True, 'ring_style': 'disc', 'ring_size': 'm', 'ring_alpha': 'm', 'ring_width': 'm',
                 'stretch': True, 'feel': 'smooth',

@@ -36,6 +36,27 @@ def safe_url(url: str) -> str | None:
     return url if p.scheme in ('http', 'https', 'mailto') else None
 
 
+def img_src(url) -> str:
+    """A picture linked from elsewhere: an https address, or a path on this site. Anything else is dropped."""
+    url = str(url or '').strip()[:1000]
+    if not url or any(c in url for c in ' "\'<>\\') or any(ord(c) < 32 for c in url):
+        return ''
+    if url.startswith('/') and not url.startswith('//'):
+        return url
+    p = urlparse(url)
+    return url if p.scheme == 'https' and p.netloc else ''
+
+
+def _dim(v) -> int:
+    n = _int(v, 0)
+    return n if 0 < n <= 30000 else 0
+
+
+def _linked(src: str, w=0, h=0) -> dict:
+    """A linked picture in the shape media_lookup returns: one address, its size when the editor measured it."""
+    return {'url': src, 'w': _dim(w), 'h': _dim(h), 'linked': True}
+
+
 class _Inline(HTMLParser):
     """Keeps a small set of inline tags; everything else becomes plain text."""
 
@@ -112,12 +133,26 @@ def _code(code: str, lang: str) -> str:
     return highlight(code, lexer, HtmlFormatter(nowrap=True)).rstrip('\n')
 
 
-def _img(media: dict | None, alt: str, px: int = 760) -> str:
+def _img(media: dict | None, alt: str, px: int = 760, style: str = '') -> str:
     if not media:
         return ''
+    alt = html.escape(alt or media.get('alt') or '', quote=True)
+    if media.get('linked'):
+        size = f' width="{media["w"]}" height="{media["h"]}"' if media['w'] and media['h'] else ''
+        return (f'<img src="{html.escape(media["url"], quote=True)}" alt="{alt}"{size}{style} loading="lazy" decoding="async" '
+                'referrerpolicy="no-referrer">')
     srcset = f' srcset="{media["thumb_url"]} 640w, {media["url"]} {media["w"]}w" sizes="(max-width: 760px) 100vw, {px}px"' if media.get('thumb_url') else ''
-    return (f'<img src="{media["url"]}"{srcset} alt="{html.escape(alt or media.get("alt") or "", quote=True)}" '
+    return (f'<img src="{media["url"]}"{srcset} alt="{alt}" '
             f'width="{media["w"]}" height="{media["h"]}" loading="lazy" decoding="async">')
+
+
+def _framed(m: dict, crop: dict) -> tuple:
+    """A crop of a linked picture, made by framing the whole of it (there is no file of ours to cut): the box takes the
+    shape of the crop and the picture is sized and moved inside it. Returns (box style, picture style)."""
+    box = f' style="aspect-ratio:{crop["w"] * m["w"] / (crop["h"] * m["h"]):.4f}"'
+    pic = (f' style="width:{100 / crop["w"]:.3f}%;left:{-crop["x"] / crop["w"] * 100:.3f}%;'
+           f'top:{-crop["y"] / crop["h"] * 100:.3f}%"')
+    return box, pic
 
 
 def clean_crop(c) -> dict | None:
@@ -169,6 +204,9 @@ def normalize(blocks) -> list:
             n['lang'] = re.sub(r'[^a-z0-9+#-]', '', str(b.get('lang', '')).lower())[:20]
         elif t == 'img':
             n['media'] = b.get('media') if isinstance(b.get('media'), int) and not isinstance(b.get('media'), bool) else None
+            src = '' if n['media'] else img_src(b.get('src'))
+            if src:
+                n['src'], n['w'], n['h'] = src, _dim(b.get('w')), _dim(b.get('h'))
             n['caption'] = clean_inline(b.get('caption', ''))
             n['alt'] = plain(b.get('alt', ''))[:200]
             size = max(20, min(100, round(_int(b.get('size'), 100) / 5) * 5))
@@ -178,7 +216,14 @@ def normalize(blocks) -> list:
             n['wide'] = bool(b.get('wide')) and size == 100
             n['crop'] = clean_crop(b.get('crop'))
         elif t == 'gallery':
-            n['media'] = [m for m in (b.get('media') or []) if isinstance(m, int) and not isinstance(m, bool)][:24]
+            # pictures from the library by id, linked ones as {src, w, h}
+            items = []
+            for m in (b.get('media') or [])[:200]:
+                if isinstance(m, int) and not isinstance(m, bool):
+                    items.append(m)
+                elif isinstance(m, dict) and img_src(m.get('src')):
+                    items.append({'src': img_src(m.get('src')), 'w': _dim(m.get('w')), 'h': _dim(m.get('h'))})
+            n['media'] = items[:24]
             n['cols'] = _int(b.get('cols'), 3) if _int(b.get('cols'), 3) in (2, 3, 4) else 3
         elif t == 'table':
             rows = b.get('rows') or []
@@ -236,9 +281,13 @@ def render(blocks: list, media_lookup, variant=None) -> dict:
                 parts.append(f'<div class="code"{lang}><button class="copy" type="button">{ICON_COPY}<span>复制</span></button>'
                              f'<pre><code>{_code(b["code"], b["lang"])}</code></pre></div>')
         elif t == 'img':
-            m = None
+            m, framed = None, None
             if b['media']:
                 m = variant(b['media'], b['crop']) if (variant and b['crop']) else media_lookup(b['media'])
+            elif b.get('src'):
+                m = _linked(b['src'], b['w'], b['h'])
+                if b['crop'] and m['w'] and m['h']:
+                    framed = _framed(m, b['crop'])
             if m:
                 cap = f'<figcaption>{b["caption"]}</figcaption>' if b['caption'] else ''
                 cls, style, px = ['fig'], '', 760
@@ -252,11 +301,15 @@ def render(blocks: list, media_lookup, variant=None) -> dict:
                     style = f' style="--w:{b["size"]}%"'
                     px = round(760 * b['size'] / 100)
                 alt = b['alt'] or plain(b['caption'])
-                parts.append(f'<figure class="{" ".join(cls)}"{style}><div class="art pic" data-zoom>{_img(m, alt, px)}</div>{cap}</figure>')
+                if framed:
+                    pic = f'<div class="art pic crop-view"{framed[0]}>{_img(m, alt, px, framed[1])}</div>'
+                else:
+                    pic = f'<div class="art pic" data-zoom>{_img(m, alt, px)}</div>'
+                parts.append(f'<figure class="{" ".join(cls)}"{style}>{pic}{cap}</figure>')
                 if b['caption']:
                     texts.append(plain(b['caption']))
         elif t == 'gallery':
-            ms = [m for m in (media_lookup(i) for i in b['media']) if m]
+            ms = [m for m in (media_lookup(i) if isinstance(i, int) else _linked(i['src'], i['w'], i['h']) for i in b['media']) if m]
             if ms:
                 parts.append(f'<div class="gal gal--{b["cols"]}">' + ''.join(f'<div class="art pic" data-zoom>{_img(m, "", 400)}</div>' for m in ms) + '</div>')
         elif t == 'table':

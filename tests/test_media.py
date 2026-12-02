@@ -226,6 +226,23 @@ def test_pages_effects(admin, client):
     assert 'data-fx="hearts cursor"' in client.get('/blog').get_data(as_text=True)
 
 
+def test_pages_scroll_effect(admin, client):
+    p = admin.get('/pages').get_json()
+    assert p['theme']['scroll'] == {'mode': 'both', 'style': 'rise', 'amp': 'm'}
+    assert 'data-sfx="both" data-sfx-style="rise" data-sfx-amp="m"' in client.get('/').get_data(as_text=True)
+    p['theme']['scroll'] = {'mode': 'enter', 'style': 'zoom', 'amp': 'l'}
+    assert admin.put('/pages', json=p).get_json()['theme']['scroll'] == {'mode': 'enter', 'style': 'zoom', 'amp': 'l'}
+    assert 'data-sfx="enter" data-sfx-style="zoom" data-sfx-amp="l"' in client.get('/blog').get_data(as_text=True)
+    p['theme']['scroll'] = {'mode': 'spin', 'style': 1, 'amp': None}
+    assert admin.put('/pages', json=p).get_json()['theme']['scroll'] == {'mode': 'both', 'style': 'rise', 'amp': 'm'}
+    del p['theme']['scroll']
+    p['theme']['scroll'] = {'mode': 'off', 'style': 'fade', 'amp': 's'}
+    admin.put('/pages', json=p)
+    q = admin.get('/pages').get_json()
+    del q['theme']['scroll']
+    assert admin.put('/pages', json=q).get_json()['theme']['scroll'] == {'mode': 'off', 'style': 'fade', 'amp': 's'}
+
+
 def test_old_database_gets_the_name_column(tmp_path, monkeypatch):
     path = tmp_path / 'blog.db'
     con = sqlite3.connect(path)

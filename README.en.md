@@ -24,7 +24,7 @@
 
 sauのblog is a personal blog system. The public site has just three pages (home, blog and search), and there is an admin panel with the same look. The backend is Flask + SQLite, pages are rendered on the server, and the interactive parts are plain JavaScript, so there is no build step. The whole site runs in one Docker container, and the database, images, backups and keys all live in a single data directory.
 
-The look is light only: soft grey and light blue, with a touch of pale pink. The home page is a full-screen cover with the site name in big sticker-style letters, and the post list is made of frosted-glass cards. Page changes, opening a picture and switching tabs are all animated. The animations run on the live page instead of using view transitions, so they stay smooth in Safari too. They stop when the system's "Reduce motion" setting is on.
+The look is light only: soft grey and light blue, with a touch of pale pink. The home page is a full-screen cover with the site name in big sticker-style letters, and the post list is made of frosted-glass cards. Page changes, opening a picture and switching tabs are all animated, and blocks rise in and fade out as you scroll. The animations run on the live page instead of using view transitions, so they stay smooth in Safari too. They stop when the system's "Reduce motion" setting is on.
 
 In the admin panel you write posts, manage pictures, arrange the home page by dragging, adjust the theme colours and cursor effects, and set up SEO. The 关于 (About) page checks for new versions and makes backups.
 
@@ -129,20 +129,20 @@ Open `/admin` to log in. On a computer the menu is on the left; on a phone it sl
 
 | Menu | What it does |
 |---|---|
-| 仪表盘 (Dashboard) | Recent posts, quick actions, site status, recent pictures, backups and system information. |
-| 文章 (Posts) | Posts sorted into all, published, drafts, scheduled, taken down and trash, with title search and bulk publish, take down, delete and restore. The editor has 15 block types: paragraph, two heading levels, bulleted and numbered lists, to-do, quote, callout, code, picture, gallery, table, fold, divider and video link. Pictures can have text wrapped around them or span the full width. Each post can have a cover, its own address, pinning, scheduled publishing, per-post SEO and a share image. Earlier versions are saved automatically and can be restored at any time. The preview switches between computer and phone. |
+| 仪表盘 (Dashboard) | Headline numbers, recent posts, quick actions (including back up now), site status (including the last backup) and recent pictures. |
+| 文章 (Posts) | Posts sorted into all, published, drafts, scheduled, taken down and trash, with title search and bulk publish, take down, delete and restore. The editor has 15 block types: paragraph, two heading levels, bulleted and numbered lists, to-do, quote, callout, code, picture, gallery, table, fold, divider and video link. Pictures come from the media library, an upload, or an https address of a picture elsewhere; they can be cropped, have text wrapped around them or span the full width. Each post can have a cover, its own address, pinning, scheduled publishing, per-post SEO and a share image. Earlier versions are saved automatically and can be restored at any time. The preview switches between computer and phone. |
 | 媒体 (Media) | Uploaded pictures are converted to WebP and get thumbnails. You can add alt text, crop, set the focal point and replace a picture, and see where each picture is used. |
 | 首页 (Home) | Drag the home page blocks into order. The cover has settings for the background, cover picture and visible area, height, overlay, bottom blur, danmaku (floating comments), site name style and hover effect; it can also pick colours from the cover picture and match the site name to them in one click. Changes are saved as a draft with a live preview on the left, and go live when you press "发布" (Publish). |
 | 页面 (Pages) | The blog page (title, posts per page, list or grid, group by year), suggested search words, the 404 page, and the navigation and footer. |
-| 主题 (Theme) | Main colour, font (sans-serif or kai), motion level (full, reduced, off), site-wide effects (hearts where you click, falling petals, a loading bar on first open, a custom cursor), and detailed settings for the cursor and loading bar, with a live test area beside them. |
+| 主题 (Theme) | Main colour, font (sans-serif or kai), motion level (full, reduced, off), scroll motion (blocks rise in and fade out as you scroll, with a choice of style and strength), site-wide effects (hearts where you click, falling cherry petals, a loading bar on first open, a custom cursor), and detailed settings for the cursor and loading bar, with a live test area beside them. |
 | SEO | Title template, site description, default share image, site verification for Google, Bing and Baidu, robots, sitemap, redirects, and a per-post check. Changing a published post's address adds a 301 redirect automatically. |
 | 关于 (About) | Version, update check against GitHub, changelog, backups (back up now, download) and system information. |
 
 ## A new site
 
-A freshly deployed site has no posts. The home page is a full-screen cover with a light-blue sky picture shipped with the program, and danmaku is off. The site name "sauのblog", the line "baka baka？", the footer and the SEO description are defaults; change them under 首页 (Home), 页面 (Pages) and SEO.
+A freshly deployed site has one pinned sample post, "*测试文章", that uses every block type once, so you can see how things are laid out. Its pictures are linked from blog.saubaka.com and are not copied into your media library; delete the post in the admin panel when you no longer need it. The home page is a full-screen cover with a light-blue sky picture shipped with the program, and danmaku is off. The site name "sauのblog", the line "baka baka？", the footer and the SEO description are defaults; change them under 首页 (Home), 页面 (Pages) and SEO.
 
-To see the site with content first, run `flask --app wsgi seed` on an empty database. It adds a dozen or so sample posts and a few sample pictures. Add `--danmaku` to turn the home page danmaku on as well. The command refuses to run once the database has posts.
+To see the site with content first, run `flask --app wsgi seed`. It adds a dozen or so sample posts and a few sample pictures. Add `--danmaku` to turn the home page danmaku on as well. The command refuses to run once the database has posts other than the sample post.
 
 ## Configuration
 

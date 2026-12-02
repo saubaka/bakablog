@@ -42,7 +42,7 @@
     restore: '<path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4"/>', logout: '<path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/>', external: '<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>',
     key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/>', bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
     replay: '<path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4"/>', focus: '<circle cx="12" cy="12" r="3"/><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/>',
-    alignL: '<path d="M4 6h16M4 10h10M4 14h16M4 18h10"/>', alignC: '<path d="M4 6h16M7 10h10M4 14h16M7 18h10"/>', spark: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/>',
+    alignL: '<path d="M4 6h16M4 10h10M4 14h16M4 18h10"/>', alignC: '<path d="M4 6h16M7 10h10M4 14h16M7 18h10"/>', scroll: '<rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 7.5v3"/>', spark: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/>',
     text: '<path d="M4 7V5h16v2M12 5v14M9 19h6"/>', down: '<path d="M6 9l6 6 6-6"/>', save: '<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>', download: '<path d="M12 4v12M7 11l5 5 5-5M5 20h14"/>',
     media: '<rect x="3" y="7" width="14" height="13" rx="3"/><path d="M7 4h11a3 3 0 0 1 3 3v10"/><circle cx="8.5" cy="12" r="1.5"/><path d="M17 17l-4-4-7 7"/>',
     crop: '<path d="M7 3v14h14M3 7h14v14"/>', alignR: '<path d="M4 6h16M10 10h10M4 14h16M10 18h10"/>',
@@ -997,17 +997,21 @@
   const RICH = '"true"'
   const PLAIN = typeof document.body.contentEditable === 'string' && (() => { const d = document.createElement('div'); d.contentEditable = 'plaintext-only'; return d.contentEditable === 'plaintext-only' })() ? '"plaintext-only"' : '"true"'
   let mediaCache = {}
-  function imgTag(m) { return m ? `<img src="${esc(m.thumb_url || m.url)}" data-full="${esc(m.url)}" alt="">` : '' }
+  function imgTag(m) { return m ? `<img src="${esc(m.thumb_url || m.url)}" data-full="${esc(m.url)}" alt=""${m.linked ? ' referrerpolicy="no-referrer"' : ''}>` : '' }
+  /* a picture linked by its address (render.img_src) instead of one in the library */
+  const linked = (src, w, h) => ({ linked: true, url: src, thumb_url: src, w: Number(w) || 0, h: Number(h) || 0 })
+  const figPic = (f) => f.dataset.src ? linked(f.dataset.src, f.dataset.w, f.dataset.h) : mediaCache[f.dataset.media]
   /* the picture inside an image block; a crop is shown by framing the full image, the real cut is made on save */
   function picHTML(m, crop) {
     if (!m) return '<div class="art pic"></div>'
-    if (!crop) return `<div class="art pic"><img src="${esc(m.url)}" alt="" draggable="false"></div>`
-    return `<div class="art pic crop-view" style="aspect-ratio:${((crop.w * m.w) / (crop.h * m.h)).toFixed(4)}"><img src="${esc(m.url)}" alt="" draggable="false" style="width:${(100 / crop.w).toFixed(3)}%;left:${(-crop.x / crop.w * 100).toFixed(3)}%;top:${(-crop.y / crop.h * 100).toFixed(3)}%"></div>`
+    const rp = m.linked ? ' referrerpolicy="no-referrer"' : ''
+    if (!crop || !m.w || !m.h) return `<div class="art pic"><img src="${esc(m.url)}" alt="" draggable="false"${rp}></div>`
+    return `<div class="art pic crop-view" style="aspect-ratio:${((crop.w * m.w) / (crop.h * m.h)).toFixed(4)}"><img src="${esc(m.url)}" alt="" draggable="false"${rp} style="width:${(100 / crop.w).toFixed(3)}%;left:${(-crop.x / crop.w * 100).toFixed(3)}%;top:${(-crop.y / crop.h * 100).toFixed(3)}%"></div>`
   }
   function figHTML(b) {
-    const crop = b.crop || null
-    return `<figure class="fig e-fig" data-media="${b.media}" data-size="${b.size || 100}" data-align="${b.align || 'center'}" data-wrap="${b.wrap ? 1 : 0}" data-wide="${b.wide ? 1 : 0}" data-crop="${crop ? esc(JSON.stringify(crop)) : ''}" data-alt="${esc(b.alt || '')}">
-      <div class="e-pic" tabindex="0" role="button" aria-label="图片">${picHTML(mediaCache[b.media], crop)}<span class="rs rs--l" data-rs="-1" aria-hidden="true"></span><span class="rs rs--r" data-rs="1" aria-hidden="true"></span><span class="szb" aria-hidden="true"></span></div>
+    const crop = b.crop || null, m = b.src ? linked(b.src, b.w, b.h) : mediaCache[b.media]
+    return `<figure class="fig e-fig" data-media="${b.src ? '' : b.media}"${b.src ? ` data-src="${esc(b.src)}" data-w="${m.w}" data-h="${m.h}"` : ''} data-size="${b.size || 100}" data-align="${b.align || 'center'}" data-wrap="${b.wrap ? 1 : 0}" data-wide="${b.wide ? 1 : 0}" data-crop="${crop ? esc(JSON.stringify(crop)) : ''}" data-alt="${esc(b.alt || '')}">
+      <div class="e-pic" tabindex="0" role="button" aria-label="图片">${picHTML(m, crop)}<span class="rs rs--l" data-rs="-1" aria-hidden="true"></span><span class="rs rs--r" data-rs="1" aria-hidden="true"></span><span class="szb" aria-hidden="true"></span></div>
       <figcaption contenteditable=${RICH} data-ph="图注">${b.caption || ''}</figcaption></figure>`
   }
   /* size, side, wrap and wide live on the block so the text around it flows the same way it will on the site */
@@ -1036,12 +1040,12 @@
       case 'quote': return `<blockquote contenteditable=${RICH} data-ph="引用">${b.html || ''}</blockquote>`
       case 'callout': { const st = CALLOUTS[b.style] ? b.style : 'tip'; return `<div class="callout callout--${st}" data-style="${st}"><button type="button" class="co-ic" aria-label="提示框样式">${icon(CALLOUTS[st])}</button><div contenteditable=${RICH} data-ph="提示">${b.html || ''}</div></div>` }
       case 'code': return `<div class="code"><input class="code-lang" value="${esc(b.lang || '')}" placeholder="语言" aria-label="代码语言" spellcheck="false" list="code-langs"><pre contenteditable=${PLAIN} spellcheck="false" data-ph="代码">${esc(b.code || '')}</pre></div>`
-      case 'img': return b.media && mediaCache[b.media] ? figHTML(b)
-        : `<div class="up-slot" data-media=""><div class="up-slot__in">${icon('image')}<div class="up-slot__btns"><button type="button" class="btn" data-up="img">${icon('upload')}上传</button><button type="button" class="btn" data-lib="img">${icon('media')}媒体库</button></div></div></div>`
+      case 'img': return (b.media && mediaCache[b.media]) || b.src ? figHTML(b)
+        : `<div class="up-slot" data-media=""><div class="up-slot__in">${icon('image')}<div class="up-slot__btns"><button type="button" class="btn" data-up="img">${icon('upload')}上传</button><button type="button" class="btn" data-lib="img">${icon('media')}媒体库</button><button type="button" class="btn" data-url="img">${icon('link')}链接</button></div></div></div>`
       case 'gallery': {
         const cols = [2, 3, 4].includes(b.cols) ? b.cols : 3
-        return `<div class="gal gal--${cols}" data-cols="${cols}">${(b.media || []).map((id) => mediaCache[id] ? galTile(mediaCache[id]) : '').join('')}<button type="button" class="gal-add" data-up="gallery" aria-label="上传图片">${icon('plus')}</button></div>
-          <div class="gal-tools">${sgHTML('gcols', [['2', '2 列'], ['3', '3 列'], ['4', '4 列']], String(cols))}<button type="button" class="btn" data-lib="gallery">${icon('media')}媒体库</button></div>`
+        return `<div class="gal gal--${cols}" data-cols="${cols}">${(b.media || []).map((x) => x && x.src ? galTile(linked(x.src, x.w, x.h)) : mediaCache[x] ? galTile(mediaCache[x]) : '').join('')}<button type="button" class="gal-add" data-up="gallery" aria-label="上传图片">${icon('plus')}</button></div>
+          <div class="gal-tools">${sgHTML('gcols', [['2', '2 列'], ['3', '3 列'], ['4', '4 列']], String(cols))}<button type="button" class="btn" data-lib="gallery">${icon('media')}媒体库</button><button type="button" class="btn" data-url="gallery">${icon('link')}链接</button></div>`
       }
       case 'table': {
         const rows = b.rows && b.rows.length ? b.rows : [['', ''], ['', '']], head = b.head !== false
@@ -1054,7 +1058,7 @@
       default: return `<p contenteditable=${RICH} data-ph="正文">${b.html || ''}</p>`
     }
   }
-  const galTile = (m) => `<div class="art pic" data-id="${m.id}">${imgTag(m)}<span class="gal-ops"><button type="button" class="gal-mv" data-mv="-1" aria-label="左移">${icon('left')}</button><button type="button" class="gal-mv" data-mv="1" aria-label="右移">${icon('right')}</button><button type="button" class="gal-x" aria-label="移除">${icon('x')}</button></span></div>`
+  const galTile = (m) => `<div class="art pic" data-id="${m.linked ? 'link' : m.id}"${m.linked ? ` data-src="${esc(m.url)}" data-w="${m.w}" data-h="${m.h}"` : ''}>${imgTag(m)}<span class="gal-ops"><button type="button" class="gal-mv" data-mv="-1" aria-label="左移">${icon('left')}</button><button type="button" class="gal-mv" data-mv="1" aria-label="右移">${icon('right')}</button><button type="button" class="gal-x" aria-label="移除">${icon('x')}</button></span></div>`
   const blockHTML = (b, isNew) => `<div class="eb ${b.type}${isNew ? ' new' : ''}" data-t="${b.type}">${GUT}${blockInner(b)}</div>`
   /* turn a block's HTML into elements, laying out images on the way */
   function blockEls(list, isNew) {
@@ -1077,10 +1081,11 @@
         case 'img': {
           const f = $('figure', el)
           if (!f) return { type: t, media: null }
-          return { type: t, media: Number(f.dataset.media) || null, caption: $('figcaption', f).innerHTML, alt: f.dataset.alt || '', size: Number(f.dataset.size) || 100,
+          const src = f.dataset.src ? { src: f.dataset.src, w: Number(f.dataset.w) || 0, h: Number(f.dataset.h) || 0 } : {}
+          return { type: t, media: src.src ? null : Number(f.dataset.media) || null, ...src, caption: $('figcaption', f).innerHTML, alt: f.dataset.alt || '', size: Number(f.dataset.size) || 100,
             align: f.dataset.align || 'center', wrap: f.dataset.wrap === '1', wide: f.dataset.wide === '1', crop: f.dataset.crop ? JSON.parse(f.dataset.crop) : null }
         }
-        case 'gallery': return { type: t, media: $$('.gal [data-id]', el).map((x) => Number(x.dataset.id)), cols: Number($('.gal', el).dataset.cols) || 3 }
+        case 'gallery': return { type: t, media: $$('.gal [data-id]', el).map((x) => x.dataset.src ? { src: x.dataset.src, w: Number(x.dataset.w) || 0, h: Number(x.dataset.h) || 0 } : Number(x.dataset.id)), cols: Number($('.gal', el).dataset.cols) || 3 }
         case 'table': return { type: t, rows: $$('tr', el).map((tr) => $$('th,td', tr).map((c) => c.innerHTML)), head: $('.tbl', el).dataset.head !== '0' }
         case 'fold': return { type: t, summary: $('summary', el).textContent.trim(), html: $('p', el).innerHTML }
         case 'divider': return { type: t, style: $('.dv', el).dataset.style }
@@ -1098,7 +1103,7 @@
   }
   function collectMedia(post) {
     const ids = new Set()
-    ;(post.blocks || []).forEach((b) => { if (b.type === 'img' && b.media) ids.add(b.media); if (b.type === 'gallery') (b.media || []).forEach((x) => ids.add(x)) })
+    ;(post.blocks || []).forEach((b) => { if (b.type === 'img' && b.media) ids.add(b.media); if (b.type === 'gallery') (b.media || []).forEach((x) => { if (typeof x === 'number') ids.add(x) }) })
     ;(post.media || []).forEach((m) => { mediaCache[m.id] = m })
     return ids
   }
@@ -1366,9 +1371,10 @@
     }
     async function swapImage(eb, m) {
       if (!m) return
-      mediaCache[m.id] = m
       const f = $('figure', eb)
-      f.dataset.media = m.id; f.dataset.crop = ''
+      if (m.linked) { f.dataset.media = ''; f.dataset.src = m.url; f.dataset.w = m.w; f.dataset.h = m.h }
+      else { mediaCache[m.id] = m; f.dataset.media = m.id; delete f.dataset.src; delete f.dataset.w; delete f.dataset.h }
+      f.dataset.crop = ''
       const art = $('.e-pic .art', f); art.outerHTML = picHTML(m, null)
       popIn($('.e-pic .art', f)); figLayout(eb); selectFig(eb, true); schedule()
     }
@@ -1379,7 +1385,7 @@
       if (k === 'align') setFig(eb, { align: b.dataset.v })
       if (k === 'wrap') setFig(eb, { wrap: f.dataset.wrap === '1' ? '0' : '1' })
       if (k === 'crop') {
-        const m = mediaCache[f.dataset.media]; if (!m) return
+        const m = figPic(f); if (!m || !m.w || !m.h) return
         const c = await cropper(m, f.dataset.crop ? JSON.parse(f.dataset.crop) : null)
         if (c === undefined) return
         f.dataset.crop = c ? JSON.stringify(c) : ''
@@ -1393,11 +1399,12 @@
         i.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === 'Escape') { ev.preventDefault(); pp.remove(); $('.e-pic', f).focus({ preventScroll: true }) } })
       }
       if (k === 'swap') {
-        const pp = itbPop(eb, b, `<button type="button" data-sw="up">${icon('upload')}上传</button><button type="button" data-sw="lib">${icon('media')}媒体库</button>`)
+        const pp = itbPop(eb, b, `<button type="button" data-sw="up">${icon('upload')}上传</button><button type="button" data-sw="lib">${icon('media')}媒体库</button><button type="button" data-sw="url">${icon('link')}链接</button>`)
         pp.addEventListener('click', async (ev) => {
           const s = ev.target.closest('[data-sw]'); if (!s) return
           pp.remove()
           if (s.dataset.sw === 'lib') swapImage(eb, await chooseOne('替换图片'))
+          else if (s.dataset.sw === 'url') swapImage(eb, await imgLinkPop(b, f.dataset.src || ''))
           else { const [file] = await pickFile(); if (!file) return; const art = $('.e-pic .art', f); art.classList.add('loading'); art.insertAdjacentHTML('beforeend', ringHTML); try { swapImage(eb, await upload(file, (q) => { const bar = $('.bar', art); if (bar) bar.style.setProperty('--k', q) })) } catch (x) { fail(x); art.classList.remove('loading'); const rg = $('.ring-up', art); if (rg) rg.remove() } }
         })
       }
@@ -1573,6 +1580,15 @@
       if (up) {
         const files = await pickFile(up.dataset.up === 'gallery')
         if (files.length) placeImages(up.closest('.eb'), files, up.dataset.up)
+      }
+      const lk = e.target.closest('[data-url]')
+      if (lk) {
+        const eb = lk.closest('.eb'), m = await imgLinkPop(lk)
+        if (!m || !eb.isConnected) return
+        if (lk.dataset.url === 'gallery') { const addBtn = $('.gal-add', eb); addBtn.insertAdjacentHTML('beforebegin', galTile(m)); popIn(addBtn.previousElementSibling) }
+        else { const frag = blockEls([{ type: 'img', src: m.url, w: m.w, h: m.h }], true), first = frag.firstElementChild; eb.replaceWith(frag); selectFig(first) }
+        schedule()
+        return
       }
       const lib = e.target.closest('[data-lib]')
       if (lib) {
@@ -1880,7 +1896,7 @@
   }
   async function ensureMedia(blocks) {
     const need = []
-    blocks.forEach((b) => { if (b.type === 'img' && b.media && !mediaCache[b.media]) need.push(b.media); if (b.type === 'gallery') (b.media || []).forEach((x) => { if (!mediaCache[x]) need.push(x) }) })
+    blocks.forEach((b) => { if (b.type === 'img' && b.media && !mediaCache[b.media]) need.push(b.media); if (b.type === 'gallery') (b.media || []).forEach((x) => { if (typeof x === 'number' && !mediaCache[x]) need.push(x) }) })
     if (need.length) { const r = await api('GET', '/media?ids=' + need.join(',')); r.items.forEach((m) => { mediaCache[m.id] = m }) }
   }
   const placeEnd = (el) => { const r = document.createRange(); r.selectNodeContents(el); r.collapse(false); const s = getSelection(); s.removeAllRanges(); s.addRange(r) }
@@ -1964,6 +1980,44 @@
       close(); back()
       if (a) { a.setAttribute('href', url); poke(a) } else document.execCommand('createLink', false, url)
       linkDone()
+    })
+  }
+  function imgLinkPop(anchor, value = '') {
+    return new Promise((resolve) => {
+      $$('.lpop').forEach((x) => x.remove())
+      const rect = anchor.getBoundingClientRect(), pp = document.createElement('div')
+      pp.className = 'pop lpop'
+      pp.innerHTML = `<form>${icon('image')}<input class="fld" type="text" inputmode="url" placeholder="https://" aria-label="图片链接" value="${esc(value)}" spellcheck="false"><button type="submit" class="ibtn" aria-label="确定">${icon('check')}</button></form>`
+      body.appendChild(pp)
+      const w = pp.offsetWidth
+      pp.style.left = Math.max(8, Math.min(innerWidth - w - 8, rect.left + rect.width / 2 - w / 2)) + 'px'
+      pp.style.top = Math.min(innerHeight - 70, rect.bottom + 10) + 'px'
+      const input = $('input', pp), ok = $('[type="submit"]', pp)
+      setTimeout(() => { input.focus(); input.select() }, 30)
+      let done = false
+      const close = (val) => {
+        if (done) return
+        done = true; removeEventListener('pointerdown', away, true)
+        pp.classList.add('out'); pp.addEventListener('animationend', () => pp.remove(), { once: true })
+        resolve(val)
+      }
+      const away = (e) => { if (!pp.contains(e.target)) close(null) }
+      setTimeout(() => addEventListener('pointerdown', away, true))
+      pp.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); close(null) } })
+      $('form', pp).addEventListener('submit', (e) => {
+        e.preventDefault()
+        let url = input.value.trim()
+        if (url && !/^[a-z][a-z0-9+.-]*:/i.test(url) && !url.startsWith('/')) url = 'https://' + url
+        if (!/^https:\/\/[^\s"'<>\\]+$/i.test(url) && !/^\/(?!\/)[^\s"'<>\\]*$/.test(url)) { shake(pp); input.focus(); return }
+        ok.disabled = true; pp.classList.add('busy')
+        const img = new Image()
+        img.referrerPolicy = 'no-referrer'
+        const t = setTimeout(() => { img.src = ''; bad() }, 15000)
+        const bad = () => { clearTimeout(t); ok.disabled = false; pp.classList.remove('busy'); shake(pp); toast('图片打不开', true) }
+        img.onload = () => { clearTimeout(t); close(linked(url, img.naturalWidth, img.naturalHeight)) }
+        img.onerror = bad
+        img.src = url
+      })
     })
   }
   function fmtBar(paper) {
@@ -2467,12 +2521,12 @@
           <a class="stat dash-kpi" href="#/posts" data-in>
             <span class="dash-kpi__h"><span>已发布</span>${icon('doc')}</span>
             <b data-num="${pc.published || 0}">0</b>
-            <small>草稿 ${pc.draft || 0}${pc.scheduled ? ` · 定时 ${pc.scheduled}` : ''} · 共 ${pc.all || 0} 篇</small>
+            <small><span>草稿 ${pc.draft || 0}</span>${pc.scheduled ? ` · <span>定时 ${pc.scheduled}</span>` : ''} · <span>共 ${pc.all || 0} 篇</span></small>
           </a>
           <a class="stat dash-kpi" href="#/media" data-in>
             <span class="dash-kpi__h"><span>媒体</span>${icon('media')}</span>
             <b data-num="${mc.all || 0}">0</b>
-            <small>在用 ${mc.used || 0} 张 · ${bytes(d.media.bytes || 0)}</small>
+            <small><span>在用 ${mc.used || 0} 张</span> · <span>${bytes(d.media.bytes || 0)}</span></small>
           </a>
           <a class="stat dash-kpi" href="#/posts" data-in>
             <span class="dash-kpi__h"><span>累计字数</span>${icon('edit')}</span>
@@ -2482,7 +2536,7 @@
           <a class="stat dash-kpi" href="#/about" data-in>
             <span class="dash-kpi__h"><span>${d.uptime_days >= 1 ? '运行天数' : '运行小时'}</span>${icon('clock')}</span>
             <b data-num="${d.uptime_days >= 1 ? d.uptime_days : d.uptime_hours}">0</b>
-            <small>v${esc(d.version)} · 库 ${bytes(d.db_bytes || 0)}</small>
+            <small><span>v${esc(d.version)}</span> · <span>库 ${bytes(d.db_bytes || 0)}</span></small>
           </a>
         </div>
         <div class="dash-bento">
@@ -2706,6 +2760,33 @@
   }
   const BOOT_STYLE_N = { gradient: '渐变', solid: '纯色', shimmer: '流光', stripe: '条纹', dots: '圆点' }
   const bootOf = (th) => ({ ...BOOT_DEF, ...(th.boot || {}) })
+  /* ---- scrolling in and out (site.css "scrolling in and out"): the theme's section and its little scroll box ---- */
+  const SFX_MODE = [['off', '关'], ['enter', '入场'], ['both', '入场和出场']]
+  const SFX_STYLE = [['rise', '浮起'], ['zoom', '缩放'], ['fade', '淡入']]
+  const SFX_AMP = [['s', '轻'], ['m', '中'], ['l', '强']]
+  const sfxOf = (th) => ({ mode: 'both', style: 'rise', amp: 'm', ...(th.scroll || {}) })
+  const sfxSum = (th) => {
+    const c = sfxOf(th)
+    if (c.mode === 'off') return '已关闭'
+    return `${(SFX_MODE.find((x) => x[0] === c.mode) || [])[1]} · ${(SFX_STYLE.find((x) => x[0] === c.style) || [])[1]}`
+  }
+  const SFX_DEMO = [['p', 72, 48], ['a', 56, 80], ['p', 84, 36], ['b', 64, 58], ['p', 70, 44], ['a', 50, 76], ['p', 80, 40], ['b', 60, 66], ['p', 74, 52], ['a', 58, 70]]
+  function sfxAccHTML(th) {
+    const c = sfxOf(th)
+    return `
+      <div class="row2"><span>模式</span>${sgHTML('sfx-mode', SFX_MODE, c.mode)}</div>
+      <div class="cur-opts" id="sfx-body"${c.mode === 'off' ? ' hidden' : ''}>
+        <div class="row2"><span>样式</span>${sgHTML('sfx-style', SFX_STYLE, c.style)}</div>
+        <div class="row2"><span>幅度</span>${sgHTML('sfx-amp', SFX_AMP, c.amp)}</div>
+        <div class="sfx-stage">
+          <div class="boot-stage__bar"><button type="button" class="cur-stage__bg" data-act="sfx-replay">重播</button></div>
+          <div class="sfx-demo" id="sfx-demo" data-mode="${c.mode}" data-style="${c.style}" data-amp="${c.amp}" aria-hidden="true">
+            ${SFX_DEMO.map(([k, w1, w2]) => `<div class="sfx-demo__c sfx-demo__c--${k}"><i></i><span><b style="width:${w1}%"></b><b style="width:${w2}%"></b></span></div>`).join('')}
+          </div>
+        </div>
+      </div>`
+  }
+
   const bootSum = (th) => {
     if (!(th.fx || {}).boot) return '已关闭'
     const b = bootOf(th)
@@ -2756,6 +2837,7 @@
             <div class="f"><span class="lb">主色</span>${colorPick('theme-primary', th.primary, SWATCH, { fallback: '#8CC2EE', label: '主色' })}</div>
             <div class="row2"><span>正文字体</span>${sgHTML('font', [['sans', '黑体'], ['kai', '楷体']], th.font)}</div>
             <div class="row2"><span>动效强度</span>${sgHTML('motion', [['full', '标准'], ['lite', '轻'], ['off', '关']], th.motion)}</div>`)}
+          ${acc('sfx', 'scroll', '滚动动效', sfxSum(th), sfxAccHTML(th))}
           ${acc('fx', 'spark', '全站特效', fxSum, `
             <div class="row2"><span>点击飘心</span>${sw('fx-hearts', th.fx.hearts, '点击飘心')}</div>
             <div class="row2"><span>落樱</span>${sw('fx-petals', th.fx.petals, '落樱')}</div>`)}
@@ -2769,7 +2851,31 @@
     const cur = JSON.parse(JSON.stringify(pg))
     cur.theme.cursor = cursorOf(cur.theme)
     cur.theme.boot = bootOf(cur.theme)
-    const curAcc = $('[data-acc="cursor"]', av), bootAcc = $('[data-acc="boot"]', av)
+    cur.theme.scroll = sfxOf(cur.theme)
+    const curAcc = $('[data-acc="cursor"]', av), bootAcc = $('[data-acc="boot"]', av), sfxAcc = $('[data-acc="sfx"]', av)
+    /* the little box scrolls itself once from the top to the middle, so the change shows without touching it */
+    let sfxT = 0
+    cleanups.push(() => clearTimeout(sfxT))
+    const sfxPlay = () => {
+      const d = $('#sfx-demo', sfxAcc); if (!d || d.closest('[hidden]')) return
+      clearTimeout(sfxT)
+      d.scrollTo({ top: 0, behavior: 'instant' })
+      sfxT = setTimeout(() => d.scrollTo({ top: (d.scrollHeight - d.clientHeight) * .55, behavior: 'smooth' }), 220)
+    }
+    const syncSfxUI = (play = true) => {
+      const c = cur.theme.scroll, d = $('#sfx-demo', sfxAcc)
+      $('#sfx-body', sfxAcc).hidden = c.mode === 'off'
+      const sm = $(':scope > button small', sfxAcc); if (sm) sm.textContent = sfxSum(cur.theme)
+      if (d) { d.dataset.mode = c.mode; d.dataset.style = c.style; d.dataset.amp = c.amp }
+      ;[['sfx-mode', c.mode], ['sfx-style', c.style], ['sfx-amp', c.amp]].forEach(([nm, v]) => {
+        const sg = $(`.sg[data-sg="${nm}"]`, sfxAcc); if (!sg) return
+        $$('button', sg).forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.v === v)))
+        sgPill(sg)
+      })
+      if (play) requestAnimationFrame(sfxPlay)
+    }
+    /* at rest the box stands part way down, so both edges show a card on its way */
+    requestAnimationFrame(() => { const d = $('#sfx-demo', sfxAcc); if (d) d.scrollTop = (d.scrollHeight - d.clientHeight) * .45 })
     let curBox = window.BBCursor ? window.BBCursor({ host: $('.cur-stage', curAcc), config: cur.theme.cursor }) : null
     cleanups.push(() => { if (curBox) { curBox.destroy(); curBox = null } })
     const applyBrand = (hex) => {
@@ -2835,7 +2941,7 @@
       requestAnimationFrame(() => $$('.sg', curAcc).forEach(sgPill))
       syncCur()
     }
-    const bar = saveBar(async () => { const r = await api('PUT', '/pages', { ...cur, theme: cur.theme }); Object.assign(cur, r); cur.theme.cursor = cursorOf(cur.theme); cur.theme.boot = bootOf(cur.theme) }, () => { applyBrand(pg.theme.primary); render(true) })
+    const bar = saveBar(async () => { const r = await api('PUT', '/pages', { ...cur, theme: cur.theme }); Object.assign(cur, r); cur.theme.cursor = cursorOf(cur.theme); cur.theme.boot = bootOf(cur.theme); cur.theme.scroll = sfxOf(cur.theme) }, () => { applyBrand(pg.theme.primary); render(true) })
     listen(av, 'input', (e) => {
       if (e.target.id === 'boot-text') {
         cur.theme.boot.text = e.target.value.slice(0, 24)
@@ -2882,6 +2988,11 @@
         cur.theme.boot[name.slice(5)] = v
         syncBootUI()
       }
+      if (name.startsWith('sfx-')) {
+        cur.theme.scroll = { ...cur.theme.scroll, [name.slice(4)]: v }
+        syncSfxUI()
+        requestAnimationFrame(() => $$('.sg', sfxAcc).forEach(sgPill))
+      }
       if (name.startsWith('cur-')) {
         const k = name.slice(4)
         cur.theme.cursor[k] = v
@@ -2895,6 +3006,7 @@
       const a = e.target.closest('.acc2 > button')
       if (a) { const box = a.parentNode; box.classList.toggle('open'); a.setAttribute('aria-expanded', String(box.classList.contains('open'))); requestAnimationFrame(() => $$('.sg', box).forEach(sgPill)) }
       if (e.target.closest('[data-act="boot-replay"]')) renderBootStage(true)
+      if (e.target.closest('[data-act="sfx-replay"]')) sfxPlay()
       if (e.target.closest('[data-act="boot-reset"]')) {
         cur.theme.boot = { ...BOOT_DEF }
         syncBootUI(); bar.changed(); toast('已还原进度条')
@@ -3038,8 +3150,10 @@
         <div id="upd-slot" data-in>${updateBoxHTML(d.update, d.version)}</div>
         <div class="about-grid">
           <div class="about-main">
-            <h2 class="sec-t" data-in>当前版本更新日志</h2>
-            ${curLog ? `<div class="log-cur" data-in><div class="log-cur__h"><b>${esc(curLog.version)}</b><span class="st st--published">当前版本</span>${curLog.date ? `<small>${esc(curLog.date)}</small>` : ''}</div><ul>${curLog.items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '<div class="p-empty"><div class="kao" aria-hidden="true">(・ω・)</div></div>'}
+            <section class="dash-card log-cur" data-in>
+              <div class="dash-card__h"><h2>当前版本更新日志</h2></div>
+              ${curLog ? `<div class="log-cur__h"><b>${esc(curLog.version)}</b><span class="st st--published">当前版本</span>${curLog.date ? `<small>${esc(curLog.date)}</small>` : ''}</div><ul>${curLog.items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '<div class="p-empty"><div class="kao" aria-hidden="true">(・ω・)</div></div>'}
+            </section>
             ${histLogs.length ? `<div class="log-hist-wrap" data-in>
               <button class="log-toggle" type="button" data-act="toggle-hist" aria-expanded="false">${icon('down')}<span>展开历史更新日志 · ${histLogs.length} 个</span></button>
               <div class="log-hist" id="log-hist"><div><div class="log">${histLogs.map((v) => `<div><b>${esc(v.version)}<small>${esc(v.date)}</small></b><ul>${v.items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}</div></div></div>
@@ -3054,19 +3168,20 @@
             </div>
             <section class="dash-card about-bk" data-in>
               <div class="dash-card__h"><h2>数据备份</h2></div>
-              <div class="about-bk__row" id="bk">${icon('clock')}<span>${d.backup ? `${esc(d.backup.at)} · ${bytes(d.backup.bytes)}` : '未备份'}</span><span class="sp"></span>${d.backup ? `<a class="btn" href="/admin/api/backup/${esc(d.backup.name)}" download>${icon('download')}下载</a>` : ''}<button class="btn btn--primary" type="button" data-act="backup">${icon('save')}立即备份</button></div>
-            </section>
-            <section class="dash-card" data-in>
-              <div class="dash-card__h"><h2>系统信息</h2></div>
-              <dl class="about-info">
-                <div><dt>当前版本</dt><dd>v${esc(d.version)}</dd></div>
-                <div><dt>构建号</dt><dd>${esc(d.build)}</dd></div>
-                <div><dt>运行环境</dt><dd>Python ${esc(d.python)}</dd></div>
-                <div><dt>代码仓库</dt><dd><a href="${esc(d.repo_url)}" target="_blank" rel="noopener">${esc(d.repo)}</a></dd></div>
-              </dl>
+              <div class="about-bk__row" id="bk-at">${icon('clock')}<span>${d.backup ? `${esc(d.backup.at)} · ${bytes(d.backup.bytes)}` : '未备份'}</span></div>
+              <div class="about-bk__acts" id="bk"><button class="btn btn--primary" type="button" data-act="backup">${icon('save')}立即备份</button>${d.backup ? `<a class="btn" href="/admin/api/backup/${esc(d.backup.name)}" download>${icon('download')}下载</a>` : ''}</div>
             </section>
           </div>
         </div>
+        <section class="dash-card" data-in>
+          <div class="dash-card__h"><h2>系统信息</h2></div>
+          <dl class="about-info">
+            <div><dt>当前版本</dt><dd>v${esc(d.version)}</dd></div>
+            <div><dt>构建号</dt><dd>${esc(d.build)}</dd></div>
+            <div><dt>运行环境</dt><dd>Python ${esc(d.python)}</dd></div>
+            <div><dt>代码仓库</dt><dd><a href="${esc(d.repo_url)}" target="_blank" rel="noopener">${esc(d.repo).replace('/', '/<wbr>')}</a></dd></div>
+          </dl>
+        </section>
       </div>`
       countUp(av)
       listen(av, 'click', async (e) => {
@@ -3095,8 +3210,9 @@
         b.disabled = true; b.innerHTML = '<span class="dots" aria-label="备份中"><i></i><i></i><i></i></span>'
         try {
           const r = await api('POST', '/backup')
-          $('#bk').innerHTML = `${icon('clock')}<span>${esc(r.backup.at)} · ${bytes(r.backup.bytes)}</span><span class="sp"></span><a class="btn" href="${esc(r.url)}" download>${icon('download')}下载</a><button class="btn btn--primary" type="button" data-act="backup">${icon('check')}已备份</button>`
-          popIn($('#bk span')); burst($('#bk [data-act="backup"]')); toast('备份已完成')
+          $('#bk-at').innerHTML = `${icon('clock')}<span>${esc(r.backup.at)} · ${bytes(r.backup.bytes)}</span>`
+          $('#bk').innerHTML = `<button class="btn btn--primary" type="button" data-act="backup">${icon('check')}已备份</button><a class="btn" href="${esc(r.url)}" download>${icon('download')}下载</a>`
+          popIn($('#bk-at span')); burst($('#bk [data-act="backup"]')); toast('备份已完成')
         } catch (x) { fail(x); b.disabled = false; b.innerHTML = `${icon('save')}立即备份` }
       })
     }

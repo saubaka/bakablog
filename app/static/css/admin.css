@@ -361,6 +361,33 @@
   .cur-stage.dark .cur-demo-inp::placeholder { color: rgba(255, 255, 255, .52); }
   .boot-stage { position: relative; height: 168px; border-radius: 20px; overflow: hidden; border: 1px solid var(--line); background: var(--bg); }
   .boot-stage__bar { position: absolute; z-index: 3; right: 12px; top: 12px; }
+  /* the scroll effect in a box of its own: the cards follow the box's scroll (view() takes the nearest scroller), with
+     the same keyframes as the site; the band is a share of the box instead of the screen */
+  .sfx-stage { position: relative; border-radius: 20px; overflow: hidden; border: 1px solid var(--line); background: var(--bg); }
+  .sfx-demo { --sfx-y: 26px; --sfx-s: .97; --sfx-d: 64px; --sfx-ty: var(--sfx-y); --sfx-sc: var(--sfx-s);
+    height: 236px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 14px 64px 14px 16px; display: grid; gap: 10px; align-content: start; }
+  .sfx-demo::-webkit-scrollbar { display: none; }
+  .sfx-demo[data-amp="s"] { --sfx-y: 14px; --sfx-s: .985; --sfx-d: 48px; }
+  .sfx-demo[data-amp="l"] { --sfx-y: 44px; --sfx-s: .94; --sfx-d: 84px; }
+  .sfx-demo[data-style="zoom"] { --sfx-ty: calc(var(--sfx-y) * .3); --sfx-sc: calc(var(--sfx-s) - .06); }
+  .sfx-demo[data-style="fade"] { --sfx-ty: 0px; --sfx-sc: 1; }
+  .sfx-demo__c { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+  .sfx-demo__c i { flex: none; width: 34px; height: 34px; border-radius: 10px; background: var(--p-soft); }
+  .sfx-demo__c--a i { background: var(--a1-soft); } .sfx-demo__c--b i { background: var(--a2-soft); }
+  .sfx-demo__c span { flex: 1; display: grid; gap: 7px; }
+  .sfx-demo__c b { display: block; height: 8px; border-radius: 99px; background: var(--surface-2); }
+  .sfx-demo__c b:first-child { background: color-mix(in srgb, var(--ink-3) 22%, var(--surface-2)); }
+  @supports (animation-timeline: view()) {
+    .sfx-demo[data-mode="both"] .sfx-demo__c {
+      animation: sfx-in 1ms cubic-bezier(.22, .7, .3, 1) both, sfx-out 1ms cubic-bezier(.6, 0, .8, .4) forwards;
+      animation-duration: auto, auto; animation-timeline: view(), view();
+      animation-range: entry 0% entry var(--sfx-d), exit calc(100% - var(--sfx-d)) exit 100%;
+    }
+    .sfx-demo[data-mode="enter"] .sfx-demo__c {
+      animation: sfx-in 1ms cubic-bezier(.22, .7, .3, 1) both; animation-duration: auto; animation-timeline: view();
+      animation-range: entry 0% entry var(--sfx-d);
+    }
+  }
   .h-insp h2 { display: flex; align-items: center; gap: 10px; font-size: 18px; }
   .h-insp h2 .ic { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; background: var(--p-soft); color: var(--p-ink); }
   .h-insp h2 .ic .i { width: 16px; height: 16px; }
@@ -443,15 +470,21 @@
   .dash-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
   .dash-kpi { display: grid; gap: 6px; padding: 16px 18px; color: inherit; transition: transform var(--t-bouncy) var(--spring-bouncy), background-color var(--t-fast); }
   .dash-kpi:hover { transform: translateY(-2px); }
-  .dash-kpi:nth-child(4) { background: var(--surface-2); }
+  /* the fourth tile is a plain card: white with the hairline, as on the about page (surface-2 alone vanished into the page) */
+  .dash-kpi:nth-child(4), .about-stats .stat:nth-child(4) { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
   .dash-kpi__h { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 700; color: var(--ink-2); }
   .dash-kpi__h .i { width: 16px; height: 16px; color: var(--ink-3); }
-  .dash-kpi small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .dash-bento { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  /* the line under a number may take two lines on a narrow tile instead of losing its end */
+  .dash-kpi { align-content: start; }
+  .dash-kpi small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .dash-kpi small > span { white-space: nowrap; }
+  /* side by side, the posts card is as tall as the column next to it, so the two bottoms line up */
+  .dash-bento { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
+  .dash-side-col { align-content: start; }
   .dash-posts-card { grid-column: span 7; }
   .dash-side-col { grid-column: span 5; display: grid; gap: 16px; }
   .dash-media-card { grid-column: span 12; }
-  .dash-card { padding: 20px 22px; border-radius: 22px; background: var(--surface); border: 1px solid var(--line); display: grid; gap: 14px; }
+  .dash-card { padding: 20px 22px; border-radius: 22px; background: var(--surface); border: 1px solid var(--line); display: grid; gap: 14px; align-content: start; }
   .dash-card__h { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .dash-card__h h2 { display: flex; align-items: center; gap: 9px; font-size: 16px; letter-spacing: .04em; color: var(--ink-2); }
   .dash-card__h h2::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); }
@@ -492,7 +525,8 @@
   .dash-empty { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); color: var(--ink-3); font-size: 13.5px; }
 
   /* ---- about & updates -------------------------------------------------------------------------------------------- */
-  .about { width: 100%; max-width: 1200px; display: grid; gap: 16px; }
+  .about { width: 100%; max-width: 1360px; display: grid; gap: 16px; }
+  #upd-slot:empty { display: none; }
   .about-hero { padding: 22px 24px; border-radius: 24px; background: var(--surface); border: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
   .about-id { display: flex; align-items: center; gap: 16px; min-width: 0; }
   .about-id .mark { width: 46px; height: 46px; }
@@ -518,17 +552,18 @@
   .about-main, .about-side { display: grid; gap: 14px; min-width: 0; }
   .about-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .about-stats .stat { padding: 16px 18px; }
-  .about-stats .stat:nth-child(4) { background: var(--surface); border: 1px solid var(--line); }
   .about-bk { display: grid; gap: 12px; }
-  .about-bk__row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .about-bk__row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+  .about-bk__row > .i { width: 17px; height: 17px; color: var(--ink-3); }
+  .about-bk__acts { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .about-bk__row .btn { height: 38px; padding: 0 14px; font-size: 13.5px; }
-  .about-info { display: grid; gap: 8px; font-size: 13.5px; }
-  .about-info > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 8px; border-top: 1px solid var(--line); }
-  .about-info > div:first-child { padding-top: 0; border-top: 0; }
-  .about-info dt { color: var(--ink-3); font-weight: 600; }
-  .about-info dd { margin: 0; color: var(--ink-2); font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
-  .log-cur { padding: 20px 22px; border-radius: 22px; background: var(--surface); border: 1px solid var(--line); }
-  .log-cur__h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  /* system info runs across the page under the two columns: four cells, label over value, hairlines between */
+  .about-info { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 0; font-size: 13.5px; }
+  .about-info > div { display: grid; gap: 5px; align-content: start; min-width: 0; padding: 2px 18px; border-left: 1px solid var(--line); }
+  .about-info > div:first-child { padding-left: 0; border-left: 0; }
+  .about-info dt { color: var(--ink-3); font-weight: 600; font-size: 12.5px; }
+  .about-info dd { margin: 0; color: var(--ink-2); font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .log-cur__h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .log-cur__h b { font: 700 18px/1.2 var(--font-head); color: var(--p-ink); }
   .log-cur__h small { font-size: 13px; font-weight: 600; color: var(--ink-3); font-variant-numeric: tabular-nums; }
   .log-cur ul { display: grid; gap: 6px; font-size: 14.5px; color: var(--ink-2); }
@@ -558,8 +593,15 @@
 
   @media (max-width: 1080px) {
     .dash-posts-card, .dash-side-col { grid-column: span 12; }
-    .dash-media { grid-template-columns: repeat(6, minmax(0, 1fr)); }
     .about-grid { grid-template-columns: minmax(0, 1fr); }
+  }
+
+  @media (max-width: 760px) {
+    .about-info { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; }
+    .about-info > div:nth-child(3) { padding-left: 0; border-left: 0; }
+  }
+  @media (max-width: 600px) {
+    .dash-media { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   }
 
   /* ---- phone ------------------------------------------------------------------------------------------------------ */
@@ -653,7 +695,6 @@
     .cur-demo-btn { padding: 0 13px; }
     .cur-demo-card { padding: 0 10px; }
     .dash-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .dash-media { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .about-hero { padding: 20px 18px; }
     .stagewrap { min-height: 0; padding: 14px; }
     .acc2 > button { padding: 0 18px; }
@@ -928,6 +969,7 @@
   .lpop form { display: flex; align-items: center; gap: 4px; padding-left: 8px; color: var(--ink-3); }
   .lpop .fld { width: 240px; height: 38px; font-family: var(--font-mono); font-size: 13.5px; }
   .lpop .ibtn { width: 36px; height: 36px; }
+  .lpop.busy .ibtn { opacity: .45; pointer-events: none; }
   .fmt button[aria-pressed="true"] { background: var(--p-soft); color: var(--p-ink); }
   .e-toc { display: grid; gap: 2px; }
   .e-toc button { display: block; width: 100%; padding: 8px 12px; border-radius: 12px; text-align: left; font-size: 14.5px; font-weight: 600; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: background-color var(--t-fast), color var(--t-fast); }
