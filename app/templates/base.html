@@ -20,10 +20,10 @@
 {% if seo_cfg.bing %}<meta name="msvalidate.01" content="{{ seo_cfg.bing }}">{% endif %}
 {% if seo_cfg.baidu %}<meta name="baidu-site-verification" content="{{ seo_cfg.baidu }}">{% endif %}
 <meta name="theme-color" content="#FCFBFB">
-<link rel="icon" href="{{ url_for('static', filename='img/favicon.ico') }}?v={{ version }}" sizes="any">
-<link rel="icon" href="{{ url_for('static', filename='img/icon.svg') }}?v={{ version }}" type="image/svg+xml">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/site.css') }}?v={{ version }}">
-<script src="{{ url_for('static', filename='js/theme.js') }}?v={{ version }}"></script>
+<link rel="icon" href="{{ static_url('img/favicon.ico') }}" sizes="any">
+<link rel="icon" href="{{ static_url('img/icon.svg') }}" type="image/svg+xml">
+<link rel="stylesheet" href="{{ static_url('css/site.css') }}">
+<script src="{{ static_url('js/theme.js') }}"></script>
 {% if meta.ld %}<script type="application/ld+json" nonce="{{ g.nonce }}">{{ meta.ld|safe }}</script>{% endif %}
 </head>
 <body class="site">
@@ -57,7 +57,7 @@
 <footer class="foot">{{ pages_cfg.footer }}</footer>
 <div class="toasts" aria-live="polite"></div>
 <script id="site-cfg" type="application/json" nonce="{{ g.nonce }}">{{ {'suggest': search_words(), 'kao': pages_cfg.search.kao, 'cursor': theme.cursor}|tojson }}</script>
-<script src="{{ url_for('static', filename='js/site.js') }}?v={{ version }}" defer></script>
-{% if fx.cursor and not (preview is defined and preview) %}<script src="{{ url_for('static', filename='js/cursor.js') }}?v={{ version }}" defer></script>{% endif %}
+<script src="{{ static_url('js/site.js') }}" defer></script>
+{% if fx.cursor and not (preview is defined and preview) %}<script src="{{ static_url('js/cursor.js') }}" defer></script>{% endif %}
 </body>
 </html>

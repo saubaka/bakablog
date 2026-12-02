@@ -8,16 +8,18 @@
 <meta name="robots" content="noindex">
 <meta name="csrf" content="{{ csrf }}">
 <title>后台 · {{ site_name }}</title>
-<link rel="icon" href="{{ url_for('static', filename='img/favicon.ico') }}?v={{ version }}" sizes="any">
-<link rel="icon" href="{{ url_for('static', filename='img/icon.svg') }}?v={{ version }}" type="image/svg+xml">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/site.css') }}?v={{ version }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}?v={{ version }}">
-<script src="{{ url_for('static', filename='js/theme.js') }}?v={{ version }}"></script>
+<link rel="icon" href="{{ static_url('img/favicon.ico') }}" sizes="any">
+<link rel="icon" href="{{ static_url('img/icon.svg') }}" type="image/svg+xml">
+<link rel="stylesheet" href="{{ static_url('css/site.css') }}">
+<link rel="stylesheet" href="{{ static_url('css/admin.css') }}">
+<script src="{{ static_url('js/theme.js') }}"></script>
 </head>
-<body class="adm">
+<body class="adm" data-cover="{{ static_url('img/cover-1200.jpg') }}">
 <div class="orbs" aria-hidden="true"></div>
 <div class="veil" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><b></b></div>
-<aside class="rail" aria-label="后台菜单">
+<button class="rail-btn" type="button" aria-label="菜单" aria-controls="rail" aria-expanded="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h9M5 17h14"/></svg></button>
+<div class="rail-scrim" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
+<aside class="rail" id="rail" aria-label="后台菜单">
   <a class="rail__brand" href="/" target="_blank" rel="noopener"><span class="mark">{{ logo() }}</span><b>{{ site_name }}</b></a>
   <nav class="rail__nav">
     <span class="rail__pill" aria-hidden="true"></span>
@@ -36,7 +38,7 @@
 <div class="av-load" hidden aria-hidden="true"><span class="av-load__ring"><svg class="av-load__track" viewBox="0 0 48 48"><circle cx="24" cy="24" r="19"/></svg><span class="av-load__a"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="19" pathLength="100"/></svg></span><span class="av-load__b"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="19" pathLength="100"/></svg></span></span></div>
 <div class="toasts" aria-live="polite"></div>
 <form id="logout" action="{{ url_for('admin.logout') }}" method="post" hidden><input type="hidden" name="csrf" value="{{ csrf }}"></form>
-<script src="{{ url_for('static', filename='js/cursor.js') }}?v={{ version }}" defer></script>
-<script src="{{ url_for('static', filename='js/admin.js') }}?v={{ version }}" defer></script>
+<script src="{{ static_url('js/cursor.js') }}" defer></script>
+<script src="{{ static_url('js/admin.js') }}" defer></script>
 </body>
 </html>

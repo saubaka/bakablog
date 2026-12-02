@@ -188,8 +188,10 @@ def register(app):
         click.echo('管理员已创建')
 
     @app.cli.command('seed')
-    def seed():
-        """Fill an empty database with sample posts and covers (for local preview and QA)."""
+    @click.option('--danmaku', is_flag=True, help='也打开首页大封面上的弹幕（QA 用）')
+    def seed(danmaku):
+        """Fill an empty database with sample posts and covers (for local preview and QA). Danmaku stays off, as on a
+        new site, unless --danmaku."""
         con = db.get()
         if con.execute('SELECT COUNT(*) FROM posts').fetchone()[0]:
             raise click.ClickException('库里已经有文章了')
@@ -216,7 +218,7 @@ def register(app):
         for key in ('home', 'home_draft'):
             cfg = settings.get(key)
             cfg.update(bg='cover', bg_media=sky['id'])
-            cfg['cover'].update(danmaku=True)
+            cfg['cover'].update(danmaku=danmaku)
             settings.put(key, cfg)
         click.echo('示例内容已写入')
 

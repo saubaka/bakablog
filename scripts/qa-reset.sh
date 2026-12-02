@@ -5,4 +5,4 @@ cd "$(dirname "$0")/.."
 rm -rf ./data-qa
 export BLOG_ADMIN_PASSWORD="$(.venv/bin/python -c "import json;print(json.load(open('data/qa-credentials.json'))['password'])")"
 .venv/bin/flask --app wsgi_qa create-admin sau >/dev/null
-.venv/bin/flask --app wsgi_qa seed
+.venv/bin/flask --app wsgi_qa seed --danmaku   # QA 要测弹幕开关

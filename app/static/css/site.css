@@ -729,11 +729,6 @@
     position: absolute; max-width: none; width: var(--dw); height: calc(var(--dw) / var(--a)); object-fit: fill;
     left: clamp(100cqw - var(--dw), 50cqw - var(--cx) * var(--dw), 0px); top: clamp(100cqh - var(--dw) / var(--a), 53.271cqh - var(--cy) * var(--dw) / var(--a), 0px);
     transform-origin: calc(var(--cx) * 100%) calc(var(--cy) * 100%); }
-  .cover__sky { position: absolute; inset: 0; background:
-      radial-gradient(36% 26% at 20% 80%, rgba(255, 255, 255, .95), transparent 70%), radial-gradient(32% 24% at 80% 86%, rgba(255, 255, 255, .9), transparent 70%),
-      radial-gradient(20% 12% at 58% 42%, rgba(255, 255, 255, .7), transparent 70%), radial-gradient(34% 40% at 86% 4%, rgba(255, 255, 255, .85), transparent 70%),
-      radial-gradient(50% 40% at 30% 70%, color-mix(in srgb, var(--pink-200) 80%, transparent), transparent 75%),
-      linear-gradient(180deg, var(--blue-400) 0%, var(--blue-300) 34%, var(--blue-100) 68%, var(--pink-100) 100%); }
   .cover__shade { position: absolute; z-index: -1; inset: 0; pointer-events: none; }
   /* a light mist over the lower part of the picture, more blurred the lower it is (home.cover.mist): six layers of blur,
      each in its own band (as the veil at the top of the screen, turned over), and a light wash. Each band is only as

@@ -30,6 +30,8 @@
   @media (prefers-reduced-motion: reduce) { .av-load__a, .av-load__b { animation: none; } }
 
   /* ---- the floating rail ------------------------------------------------------------------------------------------- */
+  /* on a phone it is a drawer (the phone section below); the button and the blur behind it are only there */
+  .rail-btn, .rail-scrim { display: none; }
   .rail {
     position: fixed; z-index: 30; left: 14px; top: 14px; bottom: 14px; width: 208px; display: flex; flex-direction: column; gap: 6px; padding: 14px 10px;
     border-radius: 26px; background: var(--glass-hi); border: 1px solid var(--line); box-shadow: var(--float); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
@@ -37,11 +39,14 @@
   }
   .adm.narrow .rail { width: 72px; }
   .rail__brand { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 8px; margin-bottom: 10px; white-space: nowrap; overflow: hidden; }
-  /* the site's mark (the の from _logo.html): no box behind it, the line in the main colour and a light blue dot */
+  /* the site's mark (the bubbles from _logo.html): no box behind it; the big bubble and the small dot in the main colour,
+     its shine and the middle bubble light blue */
   .mark { flex: none; display: inline-grid; place-items: center; width: 34px; height: 34px; }
   .logo { display: block; width: 100%; height: 100%; overflow: visible; }
-  .logo__no { fill: none; stroke: var(--primary); stroke-width: 5.8; stroke-linecap: round; stroke-linejoin: round; }
-  .logo__dot { fill: var(--blue-400); }
+  .logo__big, .logo__shine, .logo__mid { fill: none; stroke-width: 5.4; stroke-linecap: round; }
+  .logo__big { stroke: var(--primary); }
+  .logo__shine, .logo__mid { stroke: var(--blue-400); }
+  .logo__dot { fill: var(--primary); }
   .rail__brand b { font: 700 17px/1 var(--font-head); transition: opacity var(--t-fast); }
   .rail__nav { position: relative; display: grid; gap: 4px; overflow-y: auto; scrollbar-width: none; }
   .rail__nav a { position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 14px; border-radius: 15px; font-weight: 600; font-size: 15px; color: var(--ink-2); white-space: nowrap; overflow: hidden; transition: color var(--t-fast), background-color var(--t-fast); }
@@ -559,16 +564,59 @@
 
   /* ---- phone ------------------------------------------------------------------------------------------------------ */
   @media (max-width: 860px) {
-    #av, .adm.narrow #av { margin-left: 0; padding: 22px 18px 120px; }
+    #av, .adm.narrow #av { margin-left: 0; padding: 22px 18px 110px; }
     .adm, .adm.narrow { --av-left: 0px; }
-    .av-load { bottom: 90px; }
-    .rail, .adm.narrow .rail { top: auto; left: 8px; right: 8px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); width: auto; height: 68px; flex-direction: row; padding: 6px 4px; border-radius: 26px; }
-    .rail__brand, .rail__me { display: none; }
-    .rail__nav { display: flex; width: 100%; gap: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
-    .rail__nav a { flex: 1 0 42px; min-width: 42px; flex-direction: column; justify-content: center; gap: 2px; height: 56px; padding: 0 2px; font-size: 10.5px; border-radius: 20px; }
-    .adm.narrow .rail__nav a span { opacity: 1; }
-    .rail__nav a .i { width: 19px; height: 19px; }
-    .rail__pill { top: 0; height: 56px; right: auto; width: var(--pw, 60px); translate: var(--px, 0px) 0; border-radius: 20px; }
+    /* the rail is a drawer from the left (admin.js, "the rail as a drawer"), the same panel as on a computer. A round
+       button at the top left opens it (the heading of each page moves over for it); so does a drag from the left edge */
+    .rail-btn { display: grid; place-items: center; position: fixed; z-index: 35; top: calc(27px + env(safe-area-inset-top, 0px)); left: max(16px, env(safe-area-inset-left, 0px)); width: 42px; height: 42px; border-radius: 50%; color: var(--ink-2); background: rgba(255, 255, 255, .9); box-shadow: inset 0 1px 1px rgba(255, 255, 255, .95), inset 0 -2px 3px rgba(var(--shade), .06), 0 6px 16px rgba(var(--shade), .14), 0 1px 2px rgba(var(--shade), .08); transition: scale .45s var(--spring-soft), color var(--t-fast); }
+    .rail-btn .i { width: 20px; height: 20px; }
+    .rail-btn:active { scale: .88; transition-duration: var(--t-instant); }
+    .rail-btn:focus { outline: none; }
+    .adm.editing .rail-btn { display: none; }
+    .a-head h1, .dash-top > div:first-child { margin-left: 54px; }
+    /* the first line of every heading is as tall as before (52 px), so the title sits level with the button even where
+       the line has only lower things in it or the heading wraps; and a little tighter, so what fitted on one line still does */
+    .a-head h1, .dash-top h1 { display: flex; align-items: center; min-height: 52px; }
+    .a-head { column-gap: 8px; }
+    .a-head .count { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+    .a-head .count + .sp { display: none; }
+    .a-head .btn { padding: 0 16px; }
+    .rail, .adm.narrow .rail { z-index: 65; top: calc(10px + env(safe-area-inset-top, 0px)); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); left: max(10px, env(safe-area-inset-left, 0px)); width: min(248px, calc(100vw - 84px));
+      -webkit-backdrop-filter: none; backdrop-filter: none; touch-action: pan-y; translate: calc(-100% - 34px) 0; visibility: hidden; transition: translate .34s cubic-bezier(.4, 0, .6, 1), visibility 0s linear .34s; }
+    /* .adm.narrow .rail (home page, editor) must not win over these: hence .adm.narrow here too */
+    .adm.rail-open .rail, .adm.narrow.rail-open .rail { translate: 0 0; visibility: visible; transition: translate var(--t-soft) var(--spring-soft), visibility 0s; }
+    .adm.narrow .rail__nav a span, .adm.narrow .rail__brand b, .adm.narrow .rail__me span { opacity: 1; }
+    .rail__nav { overscroll-behavior: contain; }
+    /* what is in it comes in one after another as it opens; while it slides away it stays as it is, then is reset */
+    :is(.rail__brand, .rail__nav a, .rail__me) { opacity: 0; translate: -14px 0; transition: opacity 0s .34s, translate 0s .34s; }
+    .rail-open :is(.rail__brand, .rail__nav a, .rail__me) { opacity: 1; translate: 0 0; transition: opacity .3s var(--ease-out) calc(60ms + var(--k, 0) * 24ms), translate .6s var(--spring-soft) calc(60ms + var(--k, 0) * 24ms), color var(--t-fast); }
+    /* the pill keeps its own place (--py, the page open now) and only fades in with the first item */
+    .rail .rail__pill { opacity: 0; transition: opacity 0s .34s, translate var(--t-soft) var(--spring-soft); }
+    .rail-open .rail .rail__pill { opacity: 1; transition: opacity .3s var(--ease-out) 84ms, translate var(--t-soft) var(--spring-soft); }
+    .rail__nav a:nth-child(2) { --k: 1; } .rail__nav a:nth-child(3) { --k: 2; } .rail__nav a:nth-child(4) { --k: 3; } .rail__nav a:nth-child(5) { --k: 4; }
+    .rail__nav a:nth-child(6) { --k: 5; } .rail__nav a:nth-child(7) { --k: 6; } .rail__nav a:nth-child(8) { --k: 7; } .rail__nav a:nth-child(9) { --k: 8; } .rail__me { --k: 9; }
+    /* behind it the page goes soft: a few blurs, each over its own share of the screen (the strongest beside the
+       drawer, the lightest over all of it), and a light wash, as the veil at the top of the screen does it from above.
+       Opening, the lightest comes first and the strongest last; closing, the other way round. Opacity only, so it
+       runs on the compositor; nothing here is drawn while the drawer is shut */
+    .rail-scrim { display: block; position: fixed; z-index: 64; inset: 0; pointer-events: none; touch-action: none; }
+    .rail-open .rail-scrim { pointer-events: auto; }
+    .rail-scrim i, .rail-scrim b { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity .28s var(--ease-fade) calc((2 - var(--k, 0)) * 45ms), visibility 0s linear .4s; }
+    .rail-scrim i { -webkit-backdrop-filter: blur(var(--b)); backdrop-filter: blur(var(--b)); -webkit-mask-image: linear-gradient(to right, #000 var(--m0), transparent var(--m1)); mask-image: linear-gradient(to right, #000 var(--m0), transparent var(--m1)); }
+    .rail-scrim i:nth-child(1) { --b: 3px; --m0: 100%; --m1: 101%; }
+    .rail-scrim i:nth-child(2) { --b: 7px; --m0: 50%; --m1: 100%; --k: 1; }
+    .rail-scrim i:nth-child(3) { --b: 14px; --m0: 28%; --m1: 76%; --k: 2; }
+    .rail-scrim b { background: linear-gradient(to right, rgba(var(--veil), .7) 0%, rgba(var(--veil), .48) 55%, rgba(var(--veil), .26) 100%); }
+    .rail-open .rail-scrim :is(i, b) { opacity: 1; visibility: visible; transition: opacity .42s var(--ease-out) calc(var(--k, 0) * 70ms), visibility 0s; }
+    /* following a finger: where the drawer is (--p, 0 to 1) sets everything, the blurs coming in one after another */
+    .adm.rail-drag .rail, .adm.narrow.rail-drag .rail { visibility: visible; translate: calc((var(--p, 0) - 1) * (100% + 34px)) 0; transition: none; }
+    .rail-drag :is(.rail__brand, .rail__nav a, .rail__me) { opacity: 1; translate: 0 0; transition: none; }
+    .rail-drag .rail .rail__pill { opacity: 1; transition: none; }
+    .rail-drag .rail-scrim :is(i, b) { visibility: visible; transition: none; }
+    .rail-drag .rail-scrim i { opacity: clamp(0, calc(var(--p, 0) * 2.2 - var(--k, 0) * .45), 1); }
+    .rail-drag .rail-scrim b { opacity: var(--p, 0); }
+    /* let go: it goes on from where the finger left it, with no wait */
+    .rail-snap .rail-scrim :is(i, b) { transition-delay: 0s, .3s; }
     .a-head h1 { font-size: 28px; }
     .a-head { flex-wrap: wrap; row-gap: 10px; }
     .e-foot { display: none; }
@@ -579,7 +627,7 @@
     .p-row .st { grid-column: 3; justify-self: start; }
     .p-acts { display: none; }
     .thumb { width: 52px; height: 38px; }
-    .dock, .savebar { left: 50%; bottom: 96px; }
+    .dock, .savebar { left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
     .adm.editing .rail { display: none; }
     .adm.editing #av { padding: 0; }
     .e { grid-template-columns: minmax(0, 1fr); }
@@ -681,17 +729,18 @@
   /* login and first-run setup */
   body.gate { min-height: 100vh; display: grid; place-items: center; padding: 24px; overflow: hidden; }
   .gate__box { position: relative; z-index: 1; width: min(380px, 100%); display: grid; gap: 18px; padding: 30px 28px 28px; border-radius: 30px; background: color-mix(in srgb, var(--surface) 88%, transparent); border: 1px solid var(--line); box-shadow: var(--float); backdrop-filter: blur(12px); }
-  /* the way in, like the pages of the site: the card rises, the mark pops and its dot drops in, then
+  /* the way in, like the pages of the site: the card rises, the mark pops and its two small bubbles float up, then
      the title, each field and the button rise one after another (70 ms apart). The blur is its own animation (rise-f),
      so the rest runs on the compositor. Shown again after a wrong password, only the form shakes */
   .gate__box { animation: rise .8s var(--ease-out) backwards, rise-f .8s var(--ease-out) backwards; }
   .gate__mark .mark { animation: pop-in var(--t-bouncy) var(--spring-bouncy) 180ms backwards; }
-  .gate__mark .logo__dot { transform-box: fill-box; transform-origin: center; animation: dot-drop .9s var(--spring-bouncy) 560ms backwards; }
+  .gate__mark .logo__mid, .gate__mark .logo__dot { transform-box: fill-box; transform-origin: center; animation: bub-up .9s var(--spring-bouncy) 480ms backwards; }
+  .gate__mark .logo__dot { animation-delay: 600ms; }
   .gate h1 { animation: rise .8s var(--ease-out) 260ms backwards, rise-f .8s var(--ease-out) 260ms backwards; }
   .gate .fs > [style*="--k"] { animation: rise .8s var(--ease-out) calc(340ms + var(--k) * 70ms) backwards, rise-f .8s var(--ease-out) calc(340ms + var(--k) * 70ms) backwards; }
-  .gate--again .gate__box, .gate--again .gate__mark .mark, .gate--again .gate__mark .logo__dot, .gate--again h1, .gate--again .fs > [style*="--k"] { animation: none; }
-  /* transform, not translate / scale: the dot is an SVG element */
-  @keyframes dot-drop { from { opacity: 0; transform: translateY(-7px) scale(.4); } }
+  .gate--again .gate__box, .gate--again .gate__mark .mark, .gate--again .gate__mark .logo__mid, .gate--again .gate__mark .logo__dot, .gate--again h1, .gate--again .fs > [style*="--k"] { animation: none; }
+  /* transform, not translate / scale: the bubbles are SVG elements */
+  @keyframes bub-up { from { opacity: 0; transform: translateY(7px) scale(.4); } }
   .gate__mark .mark { width: 52px; height: 52px; transition: transform var(--t-bouncy) var(--spring-bouncy); }
   .gate__mark:hover .mark { transform: rotate(-8deg) scale(1.06); }
   .gate h1 { font-size: 28px; }
@@ -884,6 +933,9 @@
   .e-toc button { display: block; width: 100%; padding: 8px 12px; border-radius: 12px; text-align: left; font-size: 14.5px; font-weight: 600; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: background-color var(--t-fast), color var(--t-fast); }
   .e-toc button:hover { background: var(--surface-2); color: var(--ink); }
   .e-toc .e-toc__h3 { padding-left: 28px; font-size: 13.5px; font-weight: 500; }
+  /* the cover with no picture chosen shows the sky that ships with the site */
+  .cover-pick__tag { position: absolute; left: 8px; bottom: 8px; display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 90%, transparent); backdrop-filter: blur(6px); font-size: 12px; font-weight: 600; color: var(--ink-2); }
   .cover-pick__none { display: grid; place-items: center; height: 100%; min-height: 90px; color: var(--ink-3); }
   .e-side .sg button { padding: 0 8px; }
 

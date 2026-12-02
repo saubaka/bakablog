@@ -6,8 +6,8 @@
 <title>{{ code }} {{ text }}</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#FCFBFB">
-<link rel="icon" href="{{ url_for('static', filename='img/icon.svg') }}?v={{ version }}" type="image/svg+xml">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/site.css') }}?v={{ version }}">
+<link rel="icon" href="{{ static_url('img/icon.svg') }}" type="image/svg+xml">
+<link rel="stylesheet" href="{{ static_url('css/site.css') }}">
 </head>
 <body class="site">
 <div class="orbs" aria-hidden="true"></div>

@@ -414,3 +414,16 @@ def test_no_glow_background(app, admin, client):
         assert settings.get('home')['bg'] == 'plain'
     html = client.get('/').get_data(as_text=True)
     assert 'hero--plain' in html and 'blob' not in html and 'class="glow"' not in html
+
+
+def test_new_site_starts_with_big_cover_and_default_sky(admin, client):
+    """A site someone else has just deployed: the big cover with the sky that ships with it, no danmaku."""
+    html = client.get('/').get_data(as_text=True)
+    assert 'hero--cover' in html and '/static/img/cover.jpg?v=' in html and '/static/img/cover-1200.jpg?v=' in html
+    assert 'class="dm"' not in html and 'dm-tog' not in html
+    for f in ('cover.jpg', 'cover-1200.jpg'):
+        r = client.get('/static/img/' + f)
+        assert r.status_code == 200 and r.mimetype == 'image/jpeg'
+    home = admin.get('/home').get_json()
+    assert home['draft']['bg'] == 'cover' and home['draft']['bg_media'] is None and home['draft']['cover']['danmaku'] is False
+    assert '/static/img/cover-1200.jpg?v=' in client.get('/admin/').get_data(as_text=True)

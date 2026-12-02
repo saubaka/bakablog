@@ -1,5 +1,5 @@
 """Admin pages: the app shell, login, logout and the first-run setup."""
-from flask import Blueprint, redirect, render_template, request, session, url_for
+from flask import Blueprint, redirect, render_template, request, url_for
 
 from . import auth
 
@@ -16,7 +16,7 @@ def shell():
     except OSError:
         pass
     user = auth.current_user()
-    return render_template('admin.html', user=user['username'], csrf=session['csrf'])
+    return render_template('admin.html', user=user['username'], csrf=auth.csrf_token())
 
 
 @bp.route('/login', methods=['GET', 'POST'])
@@ -36,13 +36,13 @@ def login():
             return redirect(nxt)
         else:
             error = '用户名或密码不对'
-    return render_template('login.html', mode='login', error=error, name=name, csrf=session['csrf']), (401 if error else 200)
+    return render_template('login.html', mode='login', error=error, name=name, csrf=auth.csrf_token()), (401 if error else 200)
 
 
 @bp.route('/logout', methods=['POST'])
 def logout():
     auth.require_csrf()
-    session.clear()
+    auth.logout()
     return redirect(url_for('admin.login'))
 
 
@@ -71,4 +71,4 @@ def setup():
             auth.create_admin(name, pw)
             auth.login(name, pw)
             return redirect(url_for('admin.shell'))
-    return render_template('login.html', mode='setup', error=error, name=name, csrf=session['csrf']), (400 if error else 200)
+    return render_template('login.html', mode='setup', error=error, name=name, csrf=auth.csrf_token()), (400 if error else 200)

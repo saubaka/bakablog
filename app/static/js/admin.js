@@ -388,6 +388,7 @@
     if (leaving && !(await leaving())) { history.replaceState(null, '', lastHash); return }
     leaving = null
     lastHash = location.hash
+    if (drawerOpen()) drawer(false)
     body.classList.toggle('narrow', r.name === 'edit' || r.name === 'home')
     setRail(r.name === 'edit' ? 'posts' : r.name)
     const load = PAGES[r.name](r).catch((e) => { fail(e); return () => { av.innerHTML = `<div class="a-head"><h1>${esc(e.message)}</h1></div>` } })
@@ -450,6 +451,70 @@
     })
   })
   addEventListener('pointerdown', (e) => { $$('.rail__me .pop, .h-add .pop').forEach((p) => { if (!p.parentNode.contains(e.target)) { p.classList.add('out'); p.addEventListener('animationend', () => p.remove(), { once: true }) } }) })
+
+  /* ---- the rail as a drawer, on a phone ------------------------------------------------------------------------------
+     The button at the top left opens it, a tap beside it, Esc or a page picked in it closes it. A finger can also pull it
+     out from the left edge or push it back: it follows the finger (--p, 0 shut to 1 open, set on the drawer and on the
+     blur behind it only), and on letting go it opens or shuts by where it is and which way it was going. While it is
+     open the page under it does not scroll. The look and the timing are in admin.css (phone, .rail-open / .rail-drag) */
+  const railBtn = $('.rail-btn'), scrim = $('.rail-scrim'), railNav = $('.rail__nav', rail)
+  const drawerOpen = () => body.classList.contains('rail-open')
+  let snapT = 0
+  function drawer(open, { snap = false, quiet = false } = {}) {
+    if (open && (!narrow() || body.classList.contains('editing'))) return
+    body.classList.remove('rail-drag')
+    clearTimeout(snapT)
+    if (snap) { body.classList.add('rail-snap'); snapT = setTimeout(() => body.classList.remove('rail-snap'), 480) }
+    if (quiet) body.classList.remove('rail-snap')
+    body.classList.toggle('rail-open', open)
+    railBtn.setAttribute('aria-expanded', String(open))
+    if (!open && rail.contains(document.activeElement) && !quiet) railBtn.focus({ preventScroll: true })
+  }
+  railBtn.addEventListener('click', () => drawer(!drawerOpen()))
+  scrim.addEventListener('click', () => { if (!dragged) drawer(false) })
+  rail.addEventListener('click', (e) => { if (drawerOpen() && e.target.closest('.rail__nav a, .rail__brand')) drawer(false) })
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && drawerOpen()) drawer(false) })
+  addEventListener('resize', () => { if (!narrow() && (drawerOpen() || body.classList.contains('rail-drag'))) drawer(false, { quiet: true }) })
+  let g = null, dragged = false
+  const setP = (p) => { rail.style.setProperty('--p', p); scrim.style.setProperty('--p', p) }
+  function gMove(e) {
+    if (!g || e.touches.length !== 1) return
+    const t = e.touches[0], dx = t.clientX - g.x, dy = t.clientY - g.y
+    if (!g.dir) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return
+      g.dir = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'
+      if (g.dir === 'x' && !g.open && dx < 0) g.dir = 'y'
+      if (g.dir === 'x') { setP(g.open ? 1 : 0); body.classList.add('rail-drag') }
+    }
+    if (g.dir === 'y') {
+      /* up and down: only the list in the drawer may scroll, never the page under it */
+      if (g.open && !(g.inNav && railNav.scrollHeight > railNav.clientHeight + 1)) e.preventDefault()
+      if (!g.open) gEnd()
+      return
+    }
+    e.preventDefault()
+    const p = Math.min(1, Math.max(0, (g.open ? 1 : 0) + dx / g.w))
+    const dt = e.timeStamp - g.lt
+    if (dt > 0) { g.v = (t.clientX - g.lx) / dt; g.lx = t.clientX; g.lt = e.timeStamp }
+    g.p = p; setP(p)
+  }
+  function gEnd() {
+    removeEventListener('touchmove', gMove)
+    if (g && g.dir === 'x') {
+      dragged = true; setTimeout(() => { dragged = false }, 350)
+      drawer(g.v > .3 ? true : g.v < -.3 ? false : g.p > .5, { snap: true })
+    }
+    g = null
+  }
+  addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1 || !narrow() || body.classList.contains('editing') || $('.modal, .lightbox, .crop, .mpk, .ml-side.on')) return
+    const t = e.touches[0], open = drawerOpen()
+    if (!open && t.clientX > 24) return
+    g = { x: t.clientX, y: t.clientY, open, dir: '', p: open ? 1 : 0, v: 0, lx: t.clientX, lt: e.timeStamp, w: rail.offsetWidth + 34, inNav: !!e.target.closest('.rail__nav') }
+    addEventListener('touchmove', gMove, { passive: false })
+  }, { passive: true })
+  addEventListener('touchend', () => { if (g) gEnd() })
+  addEventListener('touchcancel', () => { if (g) gEnd() })
 
   /* ---- posts ---------------------------------------------------------------------------------------------------- */
   const ps = { tab: 'all', q: '', sel: new Set(), data: null }
@@ -1968,9 +2033,12 @@
     if (hi && document.activeElement !== hi) hi.value = cur
     if (cl) cl.hidden = !cur
   }
+  /* listen, not addEventListener: on the theme page the box is #av itself, which stays from page to page. Kept there, every
+     visit added one more set, and a colour picked later also ran the old ones: an extra save bar came up on top of the
+     real one, its buttons tied to nothing */
   function bindColorFields(box, onColor) {
     let lastHex = new Map()
-    box.addEventListener('click', (e) => {
+    listen(box, 'click', (e) => {
       const swb = e.target.closest('[data-csw]')
       if (swb) {
         const cf = swb.closest('.cfield'), nm = cf.dataset.cf, v = swb.dataset.csw
@@ -1982,13 +2050,13 @@
         syncColorField(cf, ''); onColor(nm, '', true)
       }
     })
-    box.addEventListener('focusin', (e) => {
+    listen(box, 'focusin', (e) => {
       if (e.target.matches('[data-cpick], [data-chex]')) {
         const cf = e.target.closest('.cfield')
         lastHex.set(cf.dataset.cf, $('.hex', cf)?.value || '')
       }
     })
-    box.addEventListener('input', (e) => {
+    listen(box, 'input', (e) => {
       if (e.target.matches('[data-cpick]')) {
         const cf = e.target.closest('.cfield'), v = normHex(e.target.value)
         if (!v) return
@@ -1999,7 +2067,7 @@
         else if (v) { syncColorField(cf, v); onColor(cf.dataset.cf, v, false) }
       }
     })
-    box.addEventListener('change', (e) => {
+    listen(box, 'change', (e) => {
       if (e.target.matches('[data-cpick]')) {
         const cf = e.target.closest('.cfield'), v = normHex(e.target.value)
         if (!v) return
@@ -2163,7 +2231,7 @@
       <div class="f"><label for="h-name">站名</label><input class="fld" id="h-name" data-k="name" value="${esc(H.name)}" maxlength="30"></div>
       <div class="f"><label for="h-tag">一句话</label><input class="fld" id="h-tag" data-k="tagline" value="${esc(H.tagline)}" maxlength="80"></div>
       <div class="f"><span class="lb">背景</span>${sgHTML('bg', [['plain', '纯色'], ['image', '图片'], ['cover', '大封面']], H.bg)}</div>
-      ${H.bg === 'image' || H.bg === 'cover' ? `<div class="f"><span class="lb">${H.bg === 'cover' ? '封面图' : '背景图'}</span><div class="cover-pick" id="bg-pick">${hs.data.bg_media ? `<div class="art pic">${bgThumb(hs.data.bg_media, H.bg === 'cover' ? (H.cover || {}).crop : null)}</div>` : '<div class="cover-pick__none">' + icon('image') + '</div>'}<div class="og-tools">${hs.data.bg_media && H.bg === 'cover' ? `<button class="ibtn" type="button" data-act="bg-crop" aria-label="显示范围" aria-pressed="${!!(H.cover || {}).crop}">${icon('crop')}</button>` : ''}${hs.data.bg_media ? `<button class="ibtn" type="button" data-act="bg-x" aria-label="移除">${icon('x')}</button>` : ''}<button class="ibtn" type="button" data-act="bg-lib" aria-label="选择图片">${icon('media')}</button></div></div></div>` : ''}
+      ${H.bg === 'image' || H.bg === 'cover' ? `<div class="f"><span class="lb">${H.bg === 'cover' ? '封面图' : '背景图'}</span><div class="cover-pick" id="bg-pick">${hs.data.bg_media ? `<div class="art pic">${bgThumb(hs.data.bg_media, H.bg === 'cover' ? (H.cover || {}).crop : null)}</div>` : H.bg === 'cover' ? `<div class="art pic"><img src="${esc(document.body.dataset.cover || '')}" alt=""></div><span class="cover-pick__tag">默认</span>` : '<div class="cover-pick__none">' + icon('image') + '</div>'}<div class="og-tools">${hs.data.bg_media && H.bg === 'cover' ? `<button class="ibtn" type="button" data-act="bg-crop" aria-label="显示范围" aria-pressed="${!!(H.cover || {}).crop}">${icon('crop')}</button>` : ''}${hs.data.bg_media ? `<button class="ibtn" type="button" data-act="bg-x" aria-label="移除">${icon('x')}</button>` : ''}<button class="ibtn" type="button" data-act="bg-lib" aria-label="选择图片">${icon('media')}</button></div></div></div>` : ''}
       ${H.bg === 'cover' ? coverInsp(H.cover || {}) : ''}
       <div class="insp-sub">
         <div class="f"><span class="lb">站名样式</span>${sgHTML('tstyle', [['sticker', '贴纸'], ['solid', '纯色'], ['thin', '轻描边'], ['halo', '柔光']], ts)}</div>
@@ -2555,13 +2623,16 @@
   function saveBar(onSave, onUndo) {
     let bar = null, n = 0
     const close = () => { if (!bar) return; const x = bar; bar = null; n = 0; x.classList.add('out'); x.addEventListener('animationend', () => x.remove(), { once: true }) }
-    cleanups.push(() => { if (bar) bar.remove() })
+    cleanups.push(() => { if (bar) bar.remove(); bar = null })
     return {
       changed() {
         n++
         if (!bar) {
+          /* the bar made here, not the first .savebar in the page (that could be one still sliding out); one sliding
+             out goes at once, so two never sit on the same spot */
+          $$('.savebar').forEach((x) => x.remove())
           body.insertAdjacentHTML('beforeend', `<div class="savebar" role="toolbar" aria-label="保存"><b></b><button class="btn" type="button" data-sv="undo">撤销</button><button class="btn btn--primary" type="button" data-sv="save">保存</button></div>`)
-          bar = $('.savebar')
+          bar = body.lastElementChild
           bar.addEventListener('click', async (e) => {
             const b = e.target.closest('[data-sv]'); if (!b) return
             if (b.dataset.sv === 'undo') { close(); onUndo(); return }

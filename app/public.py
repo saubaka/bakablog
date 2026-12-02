@@ -102,7 +102,7 @@ def blog():
 def blog_more():
     cfg = settings.get('pages')['blog']
     per = max(4, min(30, int(cfg.get('per_page') or 8)))
-    offset = max(0, request.args.get('offset', 0, type=int))
+    offset = max(0, min(request.args.get('offset', 0, type=int), 100000))  # a number too big for the database was a 500
     items = posts.public_list(offset, per)
     resp = Response(render_template('_cards.html', items=items, cfg=cfg, after=request.args.get('after', ''), enter=True))
     resp.headers['X-More'] = '1' if posts.public_count() > offset + len(items) else '0'
@@ -169,12 +169,18 @@ def og_site():
 @bp.route('/og/<slug>.png')
 def og_post(slug):
     r, state = posts.public_get(slug)
-    if r is None and auth.current_user() is not None:
-        r = posts.db.get().execute('SELECT * FROM posts WHERE slug = ?', (slug,)).fetchone()
+    # only a published post has a share image for everyone. One taken down or in the trash used to keep its own, title
+    # and all; the administrator still gets it for any post (the editor shows it), and that answer is never kept
+    public = state == 'ok'
+    if not public:
+        r = posts.db.get().execute('SELECT * FROM posts WHERE slug = ?', (slug,)).fetchone() if auth.current_user() is not None else None
     if r is None:
         abort(404)
     home = settings.get('home')
-    return send_file(seo.share_image(r['title'], home['name'], settings.get('pages')['theme']['primary']), max_age=3600)
+    resp = send_file(seo.share_image(r['title'], home['name'], settings.get('pages')['theme']['primary']), max_age=3600 if public else None)
+    if not public:
+        resp.headers['Cache-Control'] = 'private, no-store'
+    return resp
 
 
 @bp.route('/favicon.ico')

@@ -1,10 +1,11 @@
 """One administrator: first-run setup with a one-time token, login, rate limit, CSRF."""
 import functools
+import hashlib
 import hmac
 import secrets
 import time
 
-from flask import current_app, jsonify, redirect, request, session, url_for
+from flask import current_app, g, jsonify, redirect, request, session, url_for
 from werkzeug.exceptions import Forbidden
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -13,6 +14,22 @@ from .timeutil import now
 
 WINDOW = 600
 MAX_FAILS = 5
+# A login is a row in the sessions table as well as the signed cookie, so it can be ended from here: logging out ends
+# that one, a new password ends every other one. The cookie alone stayed good for its 14 days whatever happened.
+# The cookie slides (14 days since the last visit); the row sets the longest a login can last at all.
+SESSION_DAYS = 30
+
+
+def _sid(sid: str) -> str:
+    """What is stored for a login: a digest, so a copy of the database holds nothing that opens a session."""
+    return hashlib.sha256(sid.encode()).hexdigest()
+
+
+def csrf_token() -> str:
+    """This visitor's token for forms, made the first time a form is shown to them."""
+    if 'csrf' not in session:
+        session['csrf'] = secrets.token_urlsafe(24)
+    return session['csrf']
 
 
 def has_admin() -> bool:
@@ -46,8 +63,10 @@ def create_admin(username: str, password: str) -> None:
 
 
 def set_password(uid: int, password: str) -> None:
+    """Every other login of this user ends with the old password; the one changing it stays in."""
     con = db.get()
     con.execute('UPDATE users SET password_hash = ? WHERE id = ?', (generate_password_hash(password), uid))
+    con.execute('DELETE FROM sessions WHERE uid = ? AND id != ?', (uid, _sid(session.get('sid') or '')))
     con.commit()
 
 
@@ -71,19 +90,38 @@ def login(username: str, password: str) -> bool:
         con.commit()
         return False
     con.execute('DELETE FROM login_failures WHERE ip = ?', (_ip(),))
+    sid = secrets.token_urlsafe(24)
+    con.execute('DELETE FROM sessions WHERE created_at < ?', (time.time() - SESSION_DAYS * 86400,))
+    con.execute('INSERT INTO sessions(id, uid, created_at) VALUES (?, ?, ?)', (_sid(sid), user['id'], time.time()))
     con.commit()
     session.clear()
     session.permanent = True
     session['uid'] = user['id']
+    session['sid'] = sid
     session['csrf'] = secrets.token_urlsafe(24)
+    g.pop('user', None)
     return True
 
 
+def logout() -> None:
+    sid = session.get('sid')
+    if sid:
+        con = db.get()
+        con.execute('DELETE FROM sessions WHERE id = ?', (_sid(sid),))
+        con.commit()
+    session.clear()
+    g.pop('user', None)
+
+
 def current_user():
-    uid = session.get('uid')
-    if not uid:
-        return None
-    return db.get().execute('SELECT id, username FROM users WHERE id = ?', (uid,)).fetchone()
+    """The administrator this request belongs to: the cookie names a login that is still in the table. Asked several
+    times in one request (the guard, the page, the template), looked up once."""
+    if 'user' not in g:
+        uid, sid = session.get('uid'), session.get('sid')
+        g.user = db.get().execute(
+            'SELECT u.id, u.username FROM sessions s JOIN users u ON u.id = s.uid WHERE s.id = ? AND s.uid = ? AND s.created_at > ?',
+            (_sid(sid), uid, time.time() - SESSION_DAYS * 86400)).fetchone() if uid and sid else None
+    return g.user
 
 
 def csrf_ok() -> bool:
