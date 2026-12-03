@@ -1,5 +1,6 @@
 // The capsules on the site (site.js "a word in a capsule"): what a reader sees when something does not work.
 //   node qa/perf/capsules.mjs <out dir> [mobile]       (reads only; BASE defaults to the QA site)
+// The words show in the island (or under the search box); they are read here from #say, which a screen reader hears.
 // Network cut (Network.emulateNetworkConditions), a server answering 502 / 500, no answer at all (a request held back),
 // and a clipboard that refuses. For each: the words in the capsule, and that the page stays as it should.
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -13,7 +14,7 @@ await c.send('Network.enable')
 const offline = (on) => c.send('Network.emulateNetworkConditions', { offline: on, latency: 0, downloadThroughput: -1, uploadThroughput: -1 })
 const shot = async (name) => { const r = await c.send('Page.captureScreenshot', { format: 'png' }); writeFileSync(`${OUT}/${name}.png`, Buffer.from(r.data, 'base64')) }
 /* the capsules shown since the last call (a watcher records each one as it is added) */
-const WATCH = `(() => { window.__caps = []; new MutationObserver((rs) => rs.forEach((r) => r.addedNodes.forEach((n) => { if (n.classList && n.classList.contains('toast')) __caps.push((n.classList.contains('toast--bad') ? '✗ ' : '✓ ') + n.textContent) }))).observe(document.querySelector('.toasts'), { childList: true }) })()`
+const WATCH = `(() => { window.__caps = []; const isle = document.querySelector('.island'); new MutationObserver(() => { const w = document.querySelector('#say').textContent; if (!w) return; const bad = isle.dataset.face === 'search' ? !!document.querySelector('.sres .s-note.bad') : isle.classList.contains('is-bad'); __caps.push((bad ? '✗ ' : '✓ ') + w) }).observe(document.querySelector('#say'), { childList: true, characterData: true, subtree: true }) })()`
 const caps = async () => { const v = await evaluate(c, 'window.__caps ? __caps.splice(0) : []'); return v }
 const state = () => evaluate(c, `({ path: location.pathname, page: document.querySelector('#view').dataset.page, leaving: document.querySelector('#view').classList.contains('v-leave'), opacity: +getComputedStyle(document.querySelector('#view')).opacity, hidden: [...document.querySelectorAll('[data-art]')].filter((e) => e.style.visibility === 'hidden').length, flying: document.querySelectorAll('.fly').length })`)
 const results = []

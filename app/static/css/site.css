@@ -124,7 +124,7 @@
     position: fixed; z-index: 40; left: 50%; top: 18px; translate: -50% 0;
     width: var(--iw, 280px); height: var(--ih, 52px); border-radius: 26px;
     background: rgba(255, 255, 255, .93); border: 1px solid var(--line); box-shadow: var(--float); overflow: hidden;
-    transition: width var(--t-soft) var(--spring-soft), height var(--t-soft) var(--spring-soft), border-radius var(--t-std) var(--ease-out), background-color var(--t-std) var(--ease-out), translate var(--t-slow) var(--ease-out), opacity .32s var(--ease-out), scale .5s var(--spring-soft), filter .32s var(--ease-out);
+    transition: width var(--t-soft) var(--spring-soft), height var(--t-soft) var(--spring-soft), border-radius var(--t-std) var(--ease-out), background-color var(--t-std) var(--ease-out), border-color var(--t-std) var(--ease-out), translate var(--t-slow) var(--ease-out), opacity .32s var(--ease-out), scale .5s var(--spring-soft), filter .32s var(--ease-out);
   }
   .lb-open .island { opacity: 0; scale: .9; translate: -50% -20px; filter: blur(4px); pointer-events: none; }
   .island[data-face="search"] { border-radius: 24px; }
@@ -133,7 +133,8 @@
     opacity: 0; pointer-events: none; transform: scale(.9); filter: blur(6px); transform-origin: 50% 50%;
     transition: opacity var(--t-fast) var(--ease-out), transform var(--t-soft) var(--spring-soft), filter var(--t-std) var(--ease-out);
   }
-  .island[data-face="nav"] .face-nav, .island[data-face="read"] .face-read, .island[data-face="search"] .face-search { opacity: 1; pointer-events: auto; transform: none; filter: none; transition-delay: 60ms; }
+  .island[data-face="nav"] .face-nav, .island[data-face="read"] .face-read, .island[data-face="search"] .face-search,
+  .island[data-face="note-a"] .face-note--a, .island[data-face="note-b"] .face-note--b { opacity: 1; pointer-events: auto; transform: none; filter: none; transition-delay: 60ms; }
   .face-nav a, .face-nav button, .face-read button { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; min-width: 40px; padding: 0 16px; border-radius: 20px; font-size: 15px; font-weight: 600; color: var(--ink-2); transition: color var(--t-fast) var(--ease-out); }
   .face-nav a[aria-current="page"] { color: var(--p-ink); }
   .face-nav a:hover, .face-nav button:hover { color: var(--ink); }
@@ -148,6 +149,23 @@
   .ring__bar { fill: none; stroke: var(--primary); stroke-width: 3.5; stroke-linecap: round; stroke-dasharray: 62.83; stroke-dashoffset: var(--off, 62.83); }
   .face-read b { max-width: 240px; overflow: hidden; text-overflow: ellipsis; font-size: 14px; font-weight: 600; color: var(--ink); }
   .face-read small { font-size: 13px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  /* a word from the site (site.js say): the island becomes it for a moment, as it becomes the reading ring, and goes
+     back. Two faces taking turns, so new words come in over the old ones the same way. Something that did not work
+     has a pale pink rim and a grey cross; the site has no deep pink. Over a picture opened large, where the island is
+     away, it comes back for the words */
+  .face-note { gap: 10px; padding: 6px 20px 6px 6px; cursor: default; }
+  .face-note .ok { display: grid; place-items: center; width: 40px; height: 40px; }
+  .face-note .ok i { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--blue-100); color: var(--blue-500); }
+  .face-note .ok svg { width: 16px; height: 16px; }
+  .face-note b { font-size: 14.5px; font-weight: 600; color: var(--ink); }
+  .face-note.bad .ok i { background: var(--pink-100); color: var(--ink-2); }
+  .island.is-bad { border-color: var(--pink-300); }
+  .lb-open .island.lift { z-index: 85; }
+  .lb-open .island:is([data-face="note-a"], [data-face="note-b"]) { z-index: 85; opacity: 1; scale: 1; translate: -50% 0; filter: none; pointer-events: auto; }
+  /* the same words while searching, under the search box (above it on a phone) instead of taking the island away */
+  .s-note { display: flex; align-items: center; gap: 8px; padding: 10px 12px; font-size: 14px; font-weight: 600; color: var(--ink-2); }
+  .s-note i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--pink-100); color: var(--ink-2); }
+  .s-note svg { width: 13px; height: 13px; }
   .face-search { display: block; width: var(--sw, 560px); padding: 0; white-space: normal; }
   .sbox { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 10px 0 18px; color: var(--ink-3); }
   .sbox input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--ink); font-size: 16px; }
@@ -251,14 +269,6 @@
   [data-motion="off"] :is(.lzw.lzv, .skel-card .skel.a)::after, [data-motion="lite"] :is(.lzw.lzv, .skel-card .skel.a)::after { content: none; }
   [data-motion="off"] :is(.lzi, .lzq) > img.lz { animation: none; }
   [data-motion="lite"] .lzi > img.lz { animation: lz-fade .6s cubic-bezier(.35, 0, .25, 1) both; }
-  .toasts { position: fixed; z-index: 60; left: 50%; top: 84px; translate: -50% 0; display: grid; gap: 8px; justify-items: center; pointer-events: none; }
-  .toast { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 20px 0 14px; border-radius: var(--r-pill); background: var(--glass-hi); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border: 1px solid var(--pink-300); box-shadow: var(--float); font-weight: 600; font-size: 14.5px; pointer-events: auto; animation: toast-in var(--t-bouncy) var(--spring-bouncy) both; }
-  .toast.out { animation: toast-out var(--t-std) var(--ease-in) forwards; }
-  .toast .ok { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--blue-100); color: var(--blue-500); }
-  .toast .ok svg { width: 15px; height: 15px; }
-  /* something did not work (site.js say): the palette's pale pink behind a grey cross; the site has no deep pink */
-  .toast--bad .ok { background: var(--pink-100); color: var(--ink-2); }
-  @media (max-width: 640px) { .toasts { top: auto; bottom: calc(86px + env(safe-area-inset-bottom, 0px)); } }
   .fx-canvas { position: fixed; inset: 0; z-index: 70; width: 100%; height: 100%; pointer-events: none; }
   .star { position: fixed; z-index: 70; width: 12px; height: 12px; pointer-events: none; color: var(--primary); }
 }
@@ -600,8 +610,6 @@
   @keyframes shimmer { to { background-position: -150% 0; } }
   @keyframes marker { to { background-size: 100% 70%; } }
   @keyframes draw { to { stroke-dashoffset: 0; } }
-  @keyframes toast-in { from { opacity: 0; translate: 0 -16px; scale: .9; } to { opacity: 1; translate: 0 0; scale: 1; } }
-  @keyframes toast-out { to { opacity: 0; translate: 0 -10px; scale: .96; } }
   @keyframes shake { 0%, 100% { translate: 0 0; } 20% { translate: -8px 0; } 40% { translate: 7px 0; } 60% { translate: -5px 0; } 80% { translate: 3px 0; } }
   @keyframes wave-ch { 0%, 100% { translate: 0 0; } 40% { translate: 0 calc(-18% * var(--hv, 1)); } }
   @keyframes jelly { 0%, 100% { scale: 1; } 18% { scale: calc(1 + .22 * var(--hv, 1)) calc(1 - .2 * var(--hv, 1)); } 38% { scale: calc(1 - .12 * var(--hv, 1)) calc(1 + .16 * var(--hv, 1)); } 58% { scale: calc(1 + .06 * var(--hv, 1)) calc(1 - .06 * var(--hv, 1)); } 78% { scale: calc(1 - .02 * var(--hv, 1)) calc(1 + .03 * var(--hv, 1)); } }

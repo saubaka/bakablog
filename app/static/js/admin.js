@@ -119,14 +119,73 @@
       el.addEventListener('pointerleave', () => { el.style.setProperty('--mx', '0px'); el.style.setProperty('--my', '0px') })
     })
   }
+  /* ---- words in a capsule (.toasts) -------------------------------------------------------------------------------
+     Where the site's island is (top middle; at the bottom on a phone) and drawn like it. A capsule comes in out of a
+     blur with the island's spring and leaves the same way. Every move starts from where the capsule is at that moment
+     (read from its computed style), so one sent away while still coming in leaves from there; with CSS keyframes it
+     jumped to the end of its way in first. Several stack, the newest nearest the edge, and the others glide to their
+     new places (FLIP on transform, apart from the way in and out on opacity / translate / scale / filter); with a grid
+     they jumped there when one went. At most three. The same words again only restart their time, with a small nod.
+     A click sends a capsule away */
+  const TOASTS = 3
+  const SPRING = css('--spring-soft') || ease
+  const edgeLow = () => matchMedia('(max-width: 640px)').matches
+  /* places on screen: the stack's own top plus the capsule's place in it (not its rect, which the way in and out moves
+     too). On a phone the stack hangs from the bottom and grows upward, so a capsule keeps its place in the stack while
+     it moves on screen: measured in the stack alone, it jumped a whole row */
+  function glide(box, change) {
+    const at = (t) => box.getBoundingClientRect().top + t.offsetTop
+    const was = new Map($$('.toast', box).map((t) => [t, at(t) + (new DOMMatrix(getComputedStyle(t).transform).m42 || 0)]))
+    change()
+    if (calm) return
+    $$('.toast', box).forEach((t) => {
+      if (!was.has(t)) return
+      t.getAnimations().forEach((a) => { if (a.id === 'glide') a.cancel() })
+      const dy = was.get(t) - at(t)
+      if (Math.abs(dy) > .5) t.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 560, easing: SPRING, id: 'glide' })
+    })
+  }
+  function toastWay(t, coming) {
+    const cs = getComputedStyle(t), low = edgeLow()
+    const at = { opacity: cs.opacity, translate: cs.translate === 'none' ? '0px 0px' : cs.translate, scale: cs.scale === 'none' ? '1' : cs.scale }
+    const blur = cs.filter === 'none' ? 'blur(0px)' : cs.filter
+    t.getAnimations().forEach((a) => { if (a.id === 'way') a.cancel() })
+    const from = coming ? { opacity: 0, translate: low ? '0px 14px' : '0px -14px', scale: .9 } : at
+    const to = coming ? { opacity: 1, translate: '0px 0px', scale: 1 } : { opacity: 0, translate: low ? '0px 8px' : '0px -8px', scale: .94 }
+    const o = coming ? { duration: 720, easing: SPRING } : { duration: 300, easing: 'cubic-bezier(.4, 0, .6, 1)' }
+    /* the blur on its own: in the same keyframes it would take the rest off the compositor */
+    t.animate([{ filter: coming ? 'blur(6px)' : blur }, { filter: coming ? 'blur(0px)' : 'blur(4px)' }], { ...o, fill: 'forwards', id: 'way' })
+    return t.animate([from, to], { ...o, fill: 'forwards', id: 'way' }).finished
+  }
+  function toastOut(t) {
+    if (t.classList.contains('out')) return
+    clearTimeout(t.wait)
+    t.classList.add('out')
+    const box = t.parentNode
+    const gone = () => { if (t.isConnected) glide(box, () => t.remove()) }
+    if (calm) { gone(); return }
+    toastWay(t, false).then(gone, gone)
+  }
   function toast(text, bad = false) {
+    const box = $('.toasts'), stay = bad ? 3600 : 2600
+    const same = $$('.toast:not(.out)', box).find((t) => t.dataset.words === text && t.classList.contains('toast--bad') === bad)
+    if (same) {
+      clearTimeout(same.wait); same.wait = setTimeout(() => toastOut(same), stay)
+      if (!calm) same.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.04)' }, { transform: 'scale(1)' }], { duration: 380, easing: ease, composite: 'add' })
+      return
+    }
     const t = document.createElement('div')
-    t.className = 'toast' + (bad ? ' toast--bad' : ''); t.setAttribute('role', bad ? 'alert' : 'status')
-    t.innerHTML = `<span class="ok">${icon(bad ? 'x' : 'check')}</span>${esc(text)}`
-    $('.toasts').appendChild(t)
-    setTimeout(() => { t.classList.add('out'); t.addEventListener('animationend', () => t.remove(), { once: true }) }, bad ? 3200 : 2200)
+    t.className = 'toast' + (bad ? ' toast--bad' : ''); t.setAttribute('role', bad ? 'alert' : 'status'); t.dataset.words = text
+    t.innerHTML = `<span class="ok"><i>${icon(bad ? 'x' : 'check')}</i></span><b>${esc(text)}</b>`
+    t.addEventListener('click', () => toastOut(t))
+    glide(box, () => box.prepend(t))
+    if (!calm) toastWay(t, true)
+    t.wait = setTimeout(() => toastOut(t), stay)
+    $$('.toast:not(.out)', box).slice(TOASTS).forEach(toastOut)
   }
   const fail = (e) => { if (e && e.message !== '请先登录') toast(e.message || '出了点问题', true) }
+  /* the same door as the site's (site.js window.BB), for checking the capsules by hand */
+  window.BB = { toast: (text, bad) => toast(String(text), !!bad) }
   let cv = null, cx = null, parts = [], raf = 0
   function confetti(x, y, n = 80) {
     if (calm || root.dataset.motion === 'lite') return

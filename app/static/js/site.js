@@ -22,34 +22,8 @@
   const view = $('#view')
   const preview = view.dataset.preview === '1'
 
-  /* ---- a word in a capsule (.toasts): something did not work, or the connection went and came back --------------
-     One at a time, a newer one taking the place of the one showing; the same words again within a few seconds are
-     not shown twice. Short words only. Not inside the admin's preview of the home page */
-  let shown = null, lastWords = '', lastAt = 0
-  const unsay = (t) => {
-    if (t.classList.contains('out')) return
-    if (shown === t) shown = null
-    t.classList.add('out')
-    t.addEventListener('animationend', () => t.remove(), { once: true })
-    setTimeout(() => t.remove(), 800)
-  }
-  function say(words, bad = false) {
-    const box = $('.toasts')
-    if (preview || !box) return
-    const now = Date.now()
-    if (words === lastWords && now - lastAt < 4000) return
-    lastWords = words; lastAt = now
-    if (shown) unsay(shown)
-    const t = document.createElement('div')
-    t.className = 'toast' + (bad ? ' toast--bad' : '')
-    t.setAttribute('role', bad ? 'alert' : 'status')
-    t.innerHTML = `<span class="ok"><svg class="i" viewBox="0 0 24 24">${bad ? CROSS : CHECK}</svg></span>${esc(words)}`
-    box.appendChild(t)
-    shown = t
-    setTimeout(() => unsay(t), bad ? 3200 : 2200)
-  }
-  /* the connection: said once as it goes, once as it comes back; then the pictures that could not come while it was
-     gone are asked for again (see "pictures") */
+  /* the connection: said once as it goes, once as it comes back (say, in "the island"); then the pictures that could
+     not come while it was gone are asked for again (see "pictures") */
   addEventListener('offline', () => say('网络断开了', true))
   addEventListener('online', () => { say('网络恢复了'); retryPics() })
 
@@ -753,7 +727,7 @@
 
   /* ---- the island ---------------------------------------------------------------------------------------------- */
   const island = $('.island')
-  const faces = { nav: $('.face-nav'), read: $('.face-read'), search: $('.face-search') }
+  const faces = { nav: $('.face-nav'), read: $('.face-read'), search: $('.face-search'), 'note-a': $('.face-note--a'), 'note-b': $('.face-note--b') }
   let reading = false, pinnedNav = false, islandHover = false
   function sizeTo(name) {
     const f = faces[name]
@@ -761,10 +735,71 @@
     island.style.setProperty('--iw', f.offsetWidth + 'px')
     island.style.setProperty('--ih', f.offsetHeight + 'px')
   }
-  function setFace(name) {
+  function face(name) {
     island.dataset.face = name
     Object.entries(faces).forEach(([k, f]) => { f.setAttribute('aria-hidden', String(k !== name)); f.inert = k !== name })
     sizeTo(name)
+  }
+  const noting = () => /^note/.test(island.dataset.face)
+  /* while words show, the island keeps them: the other changes (the reading ring as the page scrolls) wait, and the
+     words go back to whichever face is right then. Opening the search ends them at once */
+  function setFace(name) {
+    if (noting() && name !== 'search') return
+    if (name === 'search') endNote(false)
+    face(name)
+  }
+
+  /* ---- words from the site, in the island (say) ------------------------------------------------------------------
+     Something did not work, or the connection went and came back. The island becomes the words the way it becomes the
+     reading ring: it takes their size with a spring while they come in out of a blur, and goes back the same way.
+     New words take the other of the two faces, so they come in over the old ones in one move instead of one capsule
+     leaving as another arrives. The same words again within a few seconds are not said twice. While searching they
+     show under the search box instead. Pointing at them, or a tap, ends them early. Short words only; not in the
+     admin's preview of the home page. A screen reader hears them from #say */
+  let noteT = 0, lastWords = '', lastAt = 0
+  const restFace = () => (reading && !islandHover && !pinnedNav ? 'read' : 'nav')
+  function endNote(back = true) {
+    clearTimeout(noteT)
+    island.classList.remove('is-bad')
+    if (!back || !noting()) return
+    /* over a picture opened large the island stays above it while it fades away, instead of dropping under it at once */
+    if (root.classList.contains('lb-open')) { island.classList.add('lift'); setTimeout(() => island.classList.remove('lift'), 420) }
+    face(restFace())
+  }
+  function say(words, bad = false) {
+    if (preview) return
+    const now = Date.now()
+    if (words === lastWords && now - lastAt < 4000) return
+    lastWords = words; lastAt = now
+    const live = $('#say')
+    if (live) { live.textContent = ''; requestAnimationFrame(() => { live.textContent = words }) }
+    const mark = `<svg class="i" viewBox="0 0 24 24">${bad ? CROSS : CHECK}</svg>`
+    if (island.dataset.face === 'search') { searchNote(words, mark, bad); return }
+    const name = noting() && island.dataset.face === 'note-a' ? 'note-b' : 'note-a'
+    const f = faces[name]
+    f.classList.toggle('bad', bad)
+    f.innerHTML = `<span class="ok"><i>${mark}</i></span><b>${esc(words)}</b>`
+    island.classList.toggle('is-bad', bad)
+    face(name)
+    clearTimeout(noteT)
+    noteT = setTimeout(endNote, bad ? 3600 : 2600)
+  }
+  let sNoteT = 0
+  function searchNote(words, mark, bad) {
+    $('.s-note', res)?.remove()
+    const n = document.createElement('div')
+    n.className = 's-note' + (bad ? ' bad' : '')
+    n.innerHTML = `<i>${mark}</i>${esc(words)}`
+    if (matchMedia('(max-width: 640px)').matches) res.append(n); else res.prepend(n)
+    sizeTo('search')
+    if (!calm) n.animate([{ opacity: 0, transform: 'translateY(6px)', filter: 'blur(4px)' }, { opacity: 1, transform: 'none', filter: 'none' }], { duration: 420, easing: 'cubic-bezier(.22, 1, .36, 1)' })
+    clearTimeout(sNoteT)
+    sNoteT = setTimeout(() => {
+      if (!n.isConnected) return
+      const gone = () => { n.remove(); if (island.dataset.face === 'search') sizeTo('search') }
+      if (calm) { gone(); return }
+      n.animate([{ opacity: 1, filter: 'none' }, { opacity: 0, filter: 'blur(4px)' }], { duration: 320, easing: 'cubic-bezier(.4, 0, .6, 1)', fill: 'forwards' }).finished.then(gone, gone)
+    }, 3600)
   }
   function setNav(name) {
     $$('[data-nav]', island).forEach((a) => { if (a.dataset.nav === name) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current') })
@@ -772,16 +807,17 @@
     if (on) { p.style.opacity = '1'; p.style.setProperty('--px', on.offsetLeft + 'px'); p.style.setProperty('--pw', on.offsetWidth + 'px') } else p.style.opacity = '0'
   }
   island.style.transition = 'none'
-  faces.read.inert = true; faces.search.inert = true
+  faces.read.inert = true; faces.search.inert = true; faces['note-a'].inert = true; faces['note-b'].inert = true
   sizeTo('nav')
   requestAnimationFrame(() => requestAnimationFrame(() => { island.style.transition = '' }))
   addEventListener('resize', () => { sizeTo(island.dataset.face); setNav(view.dataset.page === 'post' ? 'blog' : view.dataset.page) })
   if (hover) {
-    island.addEventListener('pointerenter', () => { islandHover = true; if (island.dataset.face === 'read') setFace('nav') })
+    island.addEventListener('pointerenter', () => { islandHover = true; if (noting()) endNote(); else if (island.dataset.face === 'read') setFace('nav') })
     island.addEventListener('pointerleave', () => { islandHover = false; if (reading && island.dataset.face === 'nav') setFace('read') })
   }
   faces.read.addEventListener('click', () => { pinnedNav = true; setFace('nav'); setTimeout(() => { pinnedNav = false }, 2500) })
   island.addEventListener('click', (e) => {
+    if (e.target.closest('.face-note')) { endNote(); return }
     const b = e.target.closest('[data-act]')
     if (!b) return
     if (b.dataset.act === 'search') openSearch()

@@ -50,13 +50,15 @@
     <form class="sbox" action="/search" method="get" role="search">{{ icon('search') }}<input type="search" name="q" aria-label="搜索" autocomplete="off" spellcheck="false"><kbd>esc</kbd></form>
     <div class="sres" role="listbox" aria-label="搜索结果"></div>
   </div>
+  <div class="island__face face-note face-note--a" aria-hidden="true"></div>
+  <div class="island__face face-note face-note--b" aria-hidden="true"></div>
 </nav>
 
 <main id="view" class="wrap" tabindex="-1" data-page="{{ page }}"{% if preview is defined and preview %} data-preview="1"{% endif %}>
 {% block content %}{% endblock %}
 </main>
 <footer class="foot">{{ pages_cfg.footer }}</footer>
-<div class="toasts" aria-live="polite"></div>
+<div class="sr" id="say" role="status" aria-live="polite"></div>
 <script id="site-cfg" type="application/json" nonce="{{ g.nonce }}">{{ {'suggest': search_words(), 'kao': pages_cfg.search.kao, 'cursor': theme.cursor}|tojson }}</script>
 <script src="{{ static_url('js/site.js') }}" defer></script>
 {% if fx.cursor and not (preview is defined and preview) %}<script src="{{ static_url('js/cursor.js') }}" defer></script>{% endif %}
