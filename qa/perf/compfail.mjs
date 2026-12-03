@@ -1,9 +1,14 @@
 // Which animations run on the compositor and which fall back to the main thread (and why), for one page.
-// node compfail.mjs [/path]   CSS=<file> injects extra css
+// node compfail.mjs [/path]   CSS=<file> injects extra css; SLOW=<ms> holds every /media/ picture back that long
+// (the pictures' waiting, light and settling animations only run while pictures are on their way)
 import { readFileSync } from 'node:fs'
 import { launch, sleep, BASE } from './cdp.mjs'
 const [u = '/post/spring'] = process.argv.slice(2)
 const c = await launch({})
+if (process.env.SLOW) {
+  await c.send('Fetch.enable', { patterns: [{ urlPattern: '*/media/*', requestStage: 'Request' }] })
+  c.on('Fetch.requestPaused', async (p) => { await sleep(+process.env.SLOW); c.send('Fetch.continueRequest', { requestId: p.requestId }).catch(() => {}) })
+}
 if (process.env.CSS) await c.send('Page.addScriptToEvaluateOnNewDocument', { source: `document.addEventListener('DOMContentLoaded',()=>{const s=document.createElement('style');s.textContent=${JSON.stringify(readFileSync(process.env.CSS, 'utf8'))};document.head.appendChild(s)})` })
 await c.send('Page.navigate', { url: 'about:blank' }); await sleep(500)
 const events = []

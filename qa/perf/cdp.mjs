@@ -11,8 +11,9 @@ export const BASE = process.env.BASE || 'http://localhost:5410'
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 /* scrollbars: true shows classic scrollbars (as on a Mac with a mouse), which take width from the page */
-export async function launch({ width = 1280, height = 800, mobile = false, headless = true, scrollbars = false } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), 'blog-perf-'))
+/* profile: a folder of your own to keep the browser's profile (and its cache) in after close, for a second launch */
+export async function launch({ width = 1280, height = 800, mobile = false, headless = true, scrollbars = false, profile = null } = {}) {
+  const dir = profile || mkdtempSync(join(tmpdir(), 'blog-perf-'))
   const args = [`--user-data-dir=${dir}`, '--remote-debugging-port=0', '--no-first-run', '--no-default-browser-check', '--disable-extensions',
     ...(scrollbars ? [] : ['--hide-scrollbars']), '--mute-audio', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
     `--window-size=${width},${height}`, 'about:blank']
@@ -37,10 +38,10 @@ export async function launch({ width = 1280, height = 800, mobile = false, headl
     const gone = proc.exitCode !== null ? Promise.resolve() : new Promise((r) => proc.once('exit', r))
     proc.kill()
     await Promise.race([gone, sleep(5000)])
-    rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 })
+    if (!profile) rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 })
   }
   /* a script that ends without close() still takes its profile with it */
-  process.once('exit', () => { try { proc.kill('SIGKILL'); rmSync(dir, { recursive: true, force: true }) } catch (e) { /* already gone */ } })
+  process.once('exit', () => { try { proc.kill('SIGKILL'); if (!profile) rmSync(dir, { recursive: true, force: true }) } catch (e) { /* already gone */ } })
   return c
 }
 

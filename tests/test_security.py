@@ -40,7 +40,20 @@ def test_media_cache(admin):
     anon = admin.client.application.test_client()
     r = anon.get(m['url'])
     assert r.status_code == 200 and 'Set-Cookie' not in r.headers
-    assert r.headers['Cache-Control'] == 'public, max-age=2592000, s-maxage=86400'
+    # kept by the browser for good, never asked about again: a picture never changes under its name
+    assert r.headers['Cache-Control'] == 'public, max-age=31536000, immutable, s-maxage=86400'
+    # asked anyway (a forced reload), it answers "not changed" without sending the picture again
+    again = anon.get(m['url'], headers={'If-None-Match': r.headers['ETag']})
+    assert again.status_code == 304 and again.data == b'' and 'immutable' in again.headers['Cache-Control']
+    # a replaced picture is a new file: pages name the new address, the old one is gone
+    new = admin.client.post(f"/admin/api/media/{m['id']}/replace", data={'file': (png_bytes(), 'b.png')}, headers={'X-CSRF-Token': admin.csrf}).get_json()
+    assert new['url'] != m['url'] and anon.get(new['url']).status_code == 200 and anon.get(m['url']).status_code == 404
+    # a crop is named after its frame, so another frame is another file
+    from app import media
+    with admin.client.application.app_context():
+        a, b = media.variant(m['id'], {'x': 0, 'y': 0, 'w': .5, 'h': .5}), media.variant(m['id'], {'x': .5, 'y': 0, 'w': .5, 'h': .5})
+    assert a['url'] != b['url'] and new['url'] not in (a['url'], b['url'])
+    assert 'immutable' in anon.get(a['url']).headers['Cache-Control']
 
 
 def test_hsts_only_over_https(tmp_path, monkeypatch):

@@ -144,20 +144,17 @@
   .is-busy { opacity: .5; transition-delay: 140ms; }
   .is-busy::after { content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; border-radius: 18px; background: linear-gradient(100deg, transparent 40%, rgba(255, 255, 255, .95) 50%, transparent 60%) 0 0 / 300% 100% no-repeat; animation: busy-sweep 1.3s var(--ease-fade) 140ms infinite backwards; }
   @keyframes busy-sweep { from { background-position: 100% 0; } to { background-position: 0 0; } }
-  /* a picture still on its way (img.lz, admin.js): a light wash of the theme's blue into white-pink with a soft light
-     passing over it, until the picture has come and fades in over the wash. Something whose data is still on its way
-     (.sk: the picker's first tiles, where a picture is used) looks the same. Translate and opacity only */
-  :is(.ml-t, .mt, .thumb, .ml-prev__pic):has(> img.lz) { position: relative; }
-  :is(.ml-t, .mt, .thumb, .ml-prev__pic):has(> img.lz)::before { content: ""; position: absolute; inset: 0; background: linear-gradient(135deg, var(--blue-100), var(--pink-100)); transition: opacity .5s var(--ease-out); }
-  :is(.ml-t, .mt, .thumb, .ml-prev__pic):has(> img.lz)::after, .sk::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(100deg, transparent 25%, rgba(255, 255, 255, .75) 50%, transparent 75%); translate: -100% 0; animation: lz-sweep 1.4s var(--ease-fade) infinite; }
-  :is(.ml-t, .mt, .thumb, .ml-prev__pic):has(> img.lz.ld)::before { opacity: 0; }
-  :is(.ml-t, .mt, .thumb, .ml-prev__pic):has(> img.lz.ld)::after { content: none; }
-  .sk { position: relative; overflow: hidden; background: linear-gradient(135deg, var(--blue-100), var(--pink-100)); pointer-events: none; }
-  img.lz { position: relative; opacity: 0; transition: opacity .5s var(--ease-out); }
-  img.lz.ld { opacity: 1; }
-  @keyframes lz-sweep { to { translate: 100% 0; } }
-  @media (prefers-reduced-motion: reduce) { .is-busy::after, :is(.ml-t, .mt, .thumb, .ml-prev__pic, .sk)::after { animation: none; opacity: 0; } }
-  [data-motion="off"] .is-busy::after, [data-motion="off"] :is(.ml-t, .mt, .thumb, .ml-prev__pic, .sk)::after { animation: none; opacity: 0; }
+  /* a picture still on its way (img.lz, admin.js "pictures"): site.css "pictures on their way" draws it, the same as on
+     the site; here only the boxes the admin draws pictures in get a place for it. Something whose data is still on its
+     way (.sk: the picker's first tiles, where a picture is used) looks like a picture on its way, in the same step */
+  :is(.thumb, .dash-media a, .ml-prev__pic) { position: relative; }
+  /* the media detail shows the small copy at once (.ml-prev__lo): the full picture fades in over it, without the blue */
+  .ml-prev__pic:has(> .ml-prev__lo):is(.lzw, .lzi, .lzq, .lze)::before { content: none; }
+  .ml-prev__pic:has(> .ml-prev__lo).lzi > img.lz { animation: lz-fade .5s var(--ease-out) both; }
+  .sk { position: relative; overflow: hidden; background: var(--lz-bg); pointer-events: none; }
+  .sk::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(105deg, transparent 26%, var(--lz-hi) 50%, transparent 74%); translate: -100% 0; animation: lz-sweep 2.4s cubic-bezier(.45, 0, .3, 1) var(--ph, 0ms) infinite, lz-show .6s var(--ease-out) .3s backwards; }
+  @media (prefers-reduced-motion: reduce) { .is-busy::after, .sk::after { animation: none; opacity: 0; } }
+  [data-motion="off"] .is-busy::after, [data-motion="off"] .sk::after { animation: none; opacity: 0; }
   /* put back into the page, a row would play its own way in again (data-in, rise with a blur): not while it leaves */
   .ghost, .ghost * { pointer-events: none; animation: none !important; }
   .cover-slot, #redirs { position: relative; }

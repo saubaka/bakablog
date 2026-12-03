@@ -1,23 +1,32 @@
 # A local proxy in front of the QA site for the WebKit recordings (run.sh). Full page loads get one more script,
 # /__h.js, that waits 5 s and then plays the steps: each step clicks a selector, or scrolls it into view when it starts
 # with "!", or follows a link to the path after "@" (made on the page for it, as a missing page has no link), or scrolls
-# the page by "~<px>" (smoothly) or to "#<px>", and waits the given ms. The script reports the window's place and each step to /__log, written to the log.
+# the page by "~<px>" (smoothly) or to "#<px>", or reloads the whole page with "R" (the steps go on after it), and
+# waits the given ms. The script reports the window's place and each step to /__log, written to the log.
+# Every picture (/media/) that reaches the proxy is written to the log too ({"media": path}): one the browser had in its
+# cache never gets here. SLOW_MEDIA=<ms> holds each picture back that long, to see pictures on their way.
 # python proxy.py <port> <upstream> <steps json> <log file>
+import json
+import os
 import sys
+import time
 import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT, UP, STEPS, LOG = int(sys.argv[1]), sys.argv[2], sys.argv[3], open(sys.argv[4], 'a')
+SLOW = int(os.environ.get('SLOW_MEDIA') or 0) / 1000
 JS = """
 (() => {
   const log = (m) => fetch('/__log', { method: 'POST', body: JSON.stringify({ m, t: Date.now() }) })
   log({ x: screenX, y: screenY, ow: outerWidth, oh: outerHeight, iw: innerWidth, ih: innerHeight, sdt: CSS.supports('animation-timeline: view()') })
   const steps = %s
-  let i = 0
+  /* after a reload ("R") the steps go on from the next one */
+  let i = +(sessionStorage.getItem('__step') || 0)
   setTimeout(function next() {
     if (i >= steps.length) { log('done'); return }
     const [sel, wait] = steps[i++]
+    if (sel === 'R') { log('reload'); sessionStorage.setItem('__step', i); location.reload(); return }
     /* "~600" scrolls 600 px further, smoothly ("~-600" back up); "#0" jumps to that place */
     if (sel[0] === '~' || sel[0] === '#') {
       log('scrollby ' + sel)
@@ -64,6 +73,14 @@ class H(BaseHTTPRequestHandler):
         self.forward('GET', None)
 
     def forward(self, method, body):
+        media = self.path.startswith('/media/')
+        if media:
+            # a revalidation (If-None-Match / If-Modified-Since) is answered 304 without the picture; a plain one is a download
+            asks = {k: self.headers.get(k) for k in ('If-None-Match', 'If-Modified-Since', 'Cache-Control', 'Pragma') if self.headers.get(k)}
+            LOG.write(json.dumps({'media': self.path, 't': int(time.time() * 1000), 'asks': asks}) + '\n')
+            LOG.flush()
+            if SLOW:
+                time.sleep(SLOW)
         req = urllib.request.Request(UP + self.path, data=body, method=method)
         for k, v in self.headers.items():
             if k.lower() not in ('host', 'connection', 'accept-encoding'):
@@ -79,10 +96,16 @@ class H(BaseHTTPRequestHandler):
         self.send_response(r.status)
         for k, v in r.headers.items():
             if k.lower() not in ('content-length', 'transfer-encoding', 'connection', 'content-encoding'):
+                # MEDIA_CC=<value> answers pictures with another Cache-Control, to compare how the browser keeps them
+                if media and k.lower() == 'cache-control' and os.environ.get('MEDIA_CC'):
+                    v = os.environ['MEDIA_CC']
                 self.send_header(k, v)
         self.send_header('Content-Length', str(len(data)))
         self.end_headers()
         self.wfile.write(data)
+        if media:
+            LOG.write(json.dumps({'media_done': self.path, 't': int(time.time() * 1000), 'status': r.status, 'bytes': len(data)}) + '\n')
+            LOG.flush()
 
 
 ThreadingHTTPServer(('127.0.0.1', PORT), H).serve_forever()

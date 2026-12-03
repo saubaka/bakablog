@@ -108,9 +108,12 @@ def create_app(test_config: dict | None = None) -> Flask:
             if found:
                 resp.headers['Cache-Control'] = 'public, max-age=31536000, immutable' if request.args.get('v') else 'public, max-age=3600'
         elif path.startswith('/media/'):
-            # a picture never changes under its name; Cloudflare keeps it a day, so one deleted here is gone there soon
+            # a picture never changes under its name: a replaced one is written under a new name (media.replace) and a crop
+            # is named after its frame (media.variant). So a browser keeps it for good and never asks again (immutable),
+            # and a page that shows a new picture names a new file, which is the only one fetched. Cloudflare keeps it a
+            # day, so one deleted here is gone there soon. Never write a different picture over an existing file
             if found:
-                resp.headers['Cache-Control'] = 'public, max-age=2592000, s-maxage=86400'
+                resp.headers['Cache-Control'] = 'public, max-age=31536000, immutable, s-maxage=86400'
         elif path.startswith('/admin') or 'uid' in session:
             # anything the administrator sees is theirs alone: never kept by a cache in between
             resp.headers['Cache-Control'] = 'private, no-store'

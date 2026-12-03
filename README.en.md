@@ -24,7 +24,7 @@
 
 sauのblog is a personal blog system. The public site has just three pages (home, blog and search), and there is an admin panel with the same look. The backend is Flask + SQLite, pages are rendered on the server, and the interactive parts are plain JavaScript, so there is no build step. The whole site runs in one Docker container, and the database, images, backups and keys all live in a single data directory.
 
-The look is light only: soft grey and light blue, with a touch of pale pink. The home page is a full-screen cover with the site name in big sticker-style letters, and the post list is made of frosted-glass cards. Page changes, opening a picture and switching tabs are all animated, and blocks rise in and fade out as you scroll. The animations run on the live page instead of using view transitions, so they stay smooth in Safari too. They stop when the system's "Reduce motion" setting is on.
+The look is light only: soft grey and light blue, with a touch of pale pink. The home page is a full-screen cover with the site name in big sticker-style letters, and the post list is made of frosted-glass cards. Page changes, opening a picture and switching tabs are all animated, and blocks rise in and fade out as you scroll. The animations run on the live page instead of using view transitions, so they stay smooth in Safari too. A picture still loading shows a pale blue in its place and fades in once it has arrived. All of this motion stops when the system's "Reduce motion" setting is on.
 
 In the admin panel you write posts, manage pictures, arrange the home page by dragging, adjust the theme colours and cursor effects, and set up SEO. The 关于 (About) page checks for new versions and makes backups.
 
@@ -190,7 +190,7 @@ Inside the container, put `docker exec -it bakablog` in front.
 - There is one admin. Creating it needs the setup token, and the password must be at least 10 characters.
 - After 5 failed logins from the same address within 10 minutes, you have to wait before trying again.
 - A login lasts at most 30 days. Logging out ends it at once, and changing the password ends logins on other devices.
-- Visitors on the public pages get no cookies at all. Styles, scripts and pictures have content fingerprints in their addresses, so browsers and CDNs can cache them for a long time. Nothing from the admin panel is cached.
+- Visitors on the public pages get no cookies at all. Styles, scripts and pictures have content fingerprints in their addresses, so an address only changes when the file does: a browser keeps what it has fetched once in its local cache without asking the server again, and downloads only the files that were replaced. CDNs can cache them for a long time too. Nothing from the admin panel is cached.
 - Posts that are taken down or in the trash no longer serve share images.
 
 ## Known limitations

@@ -153,7 +153,8 @@ def search_api():
 
 @bp.route('/media/<path:path>', endpoint='media')
 def media_file(path):
-    return send_from_directory(current_app.config['MEDIA_DIR'], path, max_age=60 * 60 * 24 * 30)
+    # kept for good: a picture never changes under its name (the header itself is set in create_app's _headers)
+    return send_from_directory(current_app.config['MEDIA_DIR'], path, max_age=60 * 60 * 24 * 365)
 
 
 @bp.route('/og/site.png')

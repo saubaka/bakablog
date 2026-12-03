@@ -57,6 +57,8 @@
     /* the pointer's dot is light (the user's choice, 2026-11-26) */
     --cursor-dot: #FFF7F9;
     --sel: var(--blue-200); --shade: 150, 130, 140; --veil: 252, 251, 251; --scrim: 90, 84, 88;
+    /* a picture on its way: one pale blue in its place, and a soft white light passing over it */
+    --lz-bg: var(--blue-100); --lz-hi: rgba(255, 255, 255, .72);
     --glass: rgba(255, 255, 255, .64); --glass-hi: rgba(255, 255, 255, .86); --glass-line: rgba(255, 255, 255, .8); --glass-card: rgba(255, 255, 255, .76);
     --shadow-1: 0 1px 2px rgba(var(--shade), .06), 0 8px 24px rgba(var(--shade), .08);
     --float: 0 2px 6px rgba(var(--shade), .08), 0 18px 44px rgba(var(--shade), .14);
@@ -216,6 +218,39 @@
   .dots i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: hop 1s var(--ease-out) infinite; }
   .dots i:nth-child(2) { animation-delay: .12s; } .dots i:nth-child(3) { animation-delay: .24s; }
   .skel { border-radius: var(--r-sm); background: linear-gradient(90deg, var(--surface-2) 0 40%, var(--line) 50%, var(--surface-2) 60% 100%) 0 0 / 300% 100%; animation: shimmer 1.3s linear infinite; }
+
+  /* ---- pictures on their way (img.lz in its box; site.js and admin.js "pictures") ---------------------------------
+     One already at hand just shows. One still coming leaves a pale blue in its place (.lzw); while that is on screen
+     (.lzv) a soft light passes over it after a moment, every one in step (--ph, set when it starts), so a page full of
+     them moves as one slow wave instead of many. Once the picture has come and is decoded, it rises out of the blue,
+     settling from a touch larger (.lzi); one that came almost at once only fades up (.lzq). One that never comes keeps
+     the blue, still (.lze). The blue lies UNDER the picture (z-index -1 in the box, which isolates): a picture with a
+     transform is drawn above any positioned box before it, so a blue laid over it was hidden the moment the picture
+     started to settle and the picture popped in at once (seen in WebKit). Under it, the picture simply fades in over
+     the blue whatever it carries; the blue then goes too, for pictures with clear parts. Opacity, transform and
+     translate only. The home cover has its own entrance */
+  .lzw, .lzi, .lzq, .lze { isolation: isolate; }
+  .lzw::before, .lzi::before, .lzq::before, .lze::before { content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none; background: var(--lz-bg); }
+  .lzw > img.lz, .lze > img.lz { opacity: 0; }
+  .lzw.lzv::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(105deg, transparent 26%, var(--lz-hi) 50%, transparent 74%); translate: -100% 0; animation: lz-sweep 2.4s cubic-bezier(.45, 0, .3, 1) var(--ph, 0ms) infinite, lz-show .6s var(--ease-out) .3s backwards; }
+  .lzi > img.lz { animation: lz-in .95s var(--ease-out) both, lz-fade .6s cubic-bezier(.35, 0, .25, 1) both; }
+  .lzi::before { animation: lz-lift .25s linear .6s forwards; }
+  .lzq > img.lz { animation: lz-fade .32s cubic-bezier(.35, 0, .25, 1) both; }
+  .lzq::before { animation: lz-lift .12s linear .2s forwards; }
+  /* a picture whose size is not known (a linked one without one) still has a place to wait in */
+  .pic.lzw:has(> img.lz:not([height])) { min-height: 120px; }
+  @keyframes lz-sweep { 0% { translate: -100% 0; } 64%, 100% { translate: 100% 0; } }
+  @keyframes lz-show { from { opacity: 0; } }
+  @keyframes lz-lift { to { opacity: 0; } }
+  @keyframes lz-in { from { transform: scale(1.035); } }
+  @keyframes lz-fade { from { opacity: 0; } }
+  /* the picture part of a card standing in while more posts load looks like a picture on its way, in the same step */
+  .skel-card .skel.a { position: relative; overflow: hidden; background: var(--lz-bg); animation: none; }
+  .skel-card .skel.a::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 26%, var(--lz-hi) 50%, transparent 74%); translate: -100% 0; animation: lz-sweep 2.4s cubic-bezier(.45, 0, .3, 1) var(--ph, 0ms) infinite, lz-show .6s var(--ease-out) .3s backwards; }
+  @media (prefers-reduced-motion: reduce) { .lzw.lzv::after, .skel-card .skel.a::after { content: none; } :is(.lzi, .lzq) > img.lz { animation: none; } }
+  [data-motion="off"] :is(.lzw.lzv, .skel-card .skel.a)::after, [data-motion="lite"] :is(.lzw.lzv, .skel-card .skel.a)::after { content: none; }
+  [data-motion="off"] :is(.lzi, .lzq) > img.lz { animation: none; }
+  [data-motion="lite"] .lzi > img.lz { animation: lz-fade .6s cubic-bezier(.35, 0, .25, 1) both; }
   .toasts { position: fixed; z-index: 60; left: 50%; top: 84px; translate: -50% 0; display: grid; gap: 8px; justify-items: center; pointer-events: none; }
   .toast { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 20px 0 14px; border-radius: var(--r-pill); background: var(--glass-hi); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border: 1px solid var(--pink-300); box-shadow: var(--float); font-weight: 600; font-size: 14.5px; pointer-events: auto; animation: toast-in var(--t-bouncy) var(--spring-bouncy) both; }
   .toast.out { animation: toast-out var(--t-std) var(--ease-in) forwards; }

@@ -164,25 +164,70 @@
      and the new list shown in steps, so the list just flashed. A load that takes a while dims the list first (busy) */
   const keyOf = (el) => el.dataset.id || el.dataset.key || el.dataset.k || (el.classList.contains('p-empty') ? 'empty' : null)
   const busy = (box, on = true) => box.classList.toggle('is-busy', on)
-  /* a picture on its way (img.lz): its place shows a soft light passing over it until it has come, then it fades in
-     (admin.css). One already at hand is marked before it is drawn, so it never shows the placeholder for a frame */
-  /* a picture that has come is held on to (a few hundred at most), so the next one drawn with it, say on another tab,
-     is complete when it is put in instead of waiting a moment behind the placeholder */
-  const held = new Map()
+  /* ---- pictures (img.lz; site.css "pictures on their way", the same as the site) ---------------------------------
+     One already at hand is marked before it is drawn, so it never shows the blue for a frame. One still coming leaves
+     a pale blue in its box; the light passing over it runs only while the box is on screen (an observer: the admin may
+     have one) and starts in step with the others. Once the picture has come and is decoded, it fades up out of the blue as it
+     settles in. Looked up by the picture's box at the time, as a list redrawn (morph) moves a picture into a new box.
+     A picture that has come is held on to (a few hundred at most), so the next one drawn with it, say on another tab,
+     is complete when it is put in instead of waiting a moment behind the blue */
+  const held = new Map(), since = new WeakMap()
+  const SWEEP = 2400
+  const inStep = (el) => el.style.setProperty('--ph', -Math.round(performance.now() % SWEEP) + 'ms')
+  const onShow = 'IntersectionObserver' in window ? new IntersectionObserver((es) => es.forEach((e) => {
+    const box = e.target, on = e.isIntersecting && box.classList.contains('lzw')
+    if (on && !box.classList.contains('lzv')) inStep(box)
+    box.classList.toggle('lzv', on)
+  })) : null
+  const lzWait = (im) => {
+    const box = im.parentElement
+    if (!box || since.has(box)) return
+    box.classList.remove('lzi', 'lzq', 'lze')
+    box.classList.add('lzw')
+    since.set(box, performance.now())
+    if (onShow) onShow.observe(box); else { inStep(box); box.classList.add('lzv') }
+  }
   const lzOk = (im) => {
     im.classList.add('ld')
     const s = im.getAttribute('src')
     if (s && !held.has(s) && im.naturalWidth) { held.set(s, im); if (held.size > 400) held.delete(held.keys().next().value) }
+    const box = im.parentElement, t = box && since.get(box)
+    if (t === undefined) return
+    since.delete(box)
+    if (onShow) onShow.unobserve(box)
+    if (!im.naturalWidth) { box.classList.remove('lzw', 'lzv'); box.classList.add('lze'); return }
+    /* one that comes out of sight just shows, left for the browser to decode when needed: an entrance nobody sees
+       still has its layers drawn, and decoding every one at once keeps the raster threads busy (site.js) */
+    const r = box.isConnected && box.getBoundingClientRect()
+    if (!r || !r.width || r.bottom <= 0 || r.top >= innerHeight) { box.classList.remove('lzw', 'lzv'); return }
+    const show = () => {
+      box.classList.remove('lzw', 'lzv')
+      if (!box.isConnected) return
+      const k = calm || performance.now() - t < 260 ? 'lzq' : 'lzi'
+      box.classList.add(k)
+      setTimeout(() => box.classList.remove(k), k === 'lzq' ? 340 : 1000)
+    }
+    im.decode ? im.decode().then(show, show) : show()
   }
   /* on the document: a load never goes on from the document to the window */
   document.addEventListener('load', (e) => { if (e.target.classList && e.target.classList.contains('lz')) lzOk(e.target) }, true)
   document.addEventListener('error', (e) => { if (e.target.classList && e.target.classList.contains('lz')) lzOk(e.target) }, true)
   new MutationObserver((rs) => {
-    for (const r of rs) for (const n of r.addedNodes) {
-      if (n.nodeType !== 1) continue
-      for (const im of n.matches('img.lz') ? [n] : n.querySelectorAll('img.lz:not(.ld)')) if (im.complete && im.naturalWidth) lzOk(im)
+    for (const r of rs) {
+      /* a picture given a new address in place (a new share image, say): the old one stays under the blue until it comes */
+      if (r.type === 'attributes') { const im = r.target; if (im.classList.contains('lz') && !im.complete) lzWait(im); continue }
+      for (const n of r.addedNodes) {
+        if (n.nodeType !== 1) continue
+        for (const im of n.matches('img.lz') ? [n] : n.querySelectorAll('img.lz')) {
+          /* a broken one waits too, so it keeps the blue instead of the browser's broken mark */
+          if (!im.complete || !im.naturalWidth) lzWait(im)
+          if (im.complete) lzOk(im)
+        }
+        /* the stand-in tiles (.sk) move in step with the pictures' light */
+        for (const sk of n.matches('.sk') ? [n] : n.querySelectorAll('.sk')) inStep(sk)
+      }
     }
-  }).observe(body, { childList: true, subtree: true })
+  }).observe(body, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] })
   /* answers a page asked for, kept while it is open: a tab seen once or fetched ahead comes back at once and is checked
      again behind it, so changing tabs never waits on the network. Anything changed here clears them (forget) */
   function keeper() {
@@ -997,7 +1042,7 @@
   const RICH = '"true"'
   const PLAIN = typeof document.body.contentEditable === 'string' && (() => { const d = document.createElement('div'); d.contentEditable = 'plaintext-only'; return d.contentEditable === 'plaintext-only' })() ? '"plaintext-only"' : '"true"'
   let mediaCache = {}
-  function imgTag(m) { return m ? `<img src="${esc(m.thumb_url || m.url)}" data-full="${esc(m.url)}" alt=""${m.linked ? ' referrerpolicy="no-referrer"' : ''}>` : '' }
+  function imgTag(m) { return m ? `<img class="lz" src="${esc(m.thumb_url || m.url)}" data-full="${esc(m.url)}" alt=""${m.linked ? ' referrerpolicy="no-referrer"' : ''}>` : '' }
   /* a picture linked by its address (render.img_src) instead of one in the library */
   const linked = (src, w, h) => ({ linked: true, url: src, thumb_url: src, w: Number(w) || 0, h: Number(h) || 0 })
   const figPic = (f) => f.dataset.src ? linked(f.dataset.src, f.dataset.w, f.dataset.h) : mediaCache[f.dataset.media]
@@ -1005,8 +1050,8 @@
   function picHTML(m, crop) {
     if (!m) return '<div class="art pic"></div>'
     const rp = m.linked ? ' referrerpolicy="no-referrer"' : ''
-    if (!crop || !m.w || !m.h) return `<div class="art pic"><img src="${esc(m.url)}" alt="" draggable="false"${rp}></div>`
-    return `<div class="art pic crop-view" style="aspect-ratio:${((crop.w * m.w) / (crop.h * m.h)).toFixed(4)}"><img src="${esc(m.url)}" alt="" draggable="false"${rp} style="width:${(100 / crop.w).toFixed(3)}%;left:${(-crop.x / crop.w * 100).toFixed(3)}%;top:${(-crop.y / crop.h * 100).toFixed(3)}%"></div>`
+    if (!crop || !m.w || !m.h) return `<div class="art pic"><img class="lz" src="${esc(m.url)}" alt="" draggable="false"${rp}></div>`
+    return `<div class="art pic crop-view" style="aspect-ratio:${((crop.w * m.w) / (crop.h * m.h)).toFixed(4)}"><img class="lz" src="${esc(m.url)}" alt="" draggable="false"${rp} style="width:${(100 / crop.w).toFixed(3)}%;left:${(-crop.x / crop.w * 100).toFixed(3)}%;top:${(-crop.y / crop.h * 100).toFixed(3)}%"></div>`
   }
   function figHTML(b) {
     const crop = b.crop || null, m = b.src ? linked(b.src, b.w, b.h) : mediaCache[b.media]
@@ -1108,7 +1153,7 @@
     return ids
   }
   function coverHTML(c) {
-    return c ? `<div class="e-cover" style="--fx:${c.fx}%;--fy:${c.fy}%"><div class="art pic"><img src="${esc(c.url)}" alt="" style="object-position:${c.fx}% ${c.fy}%"></div><span class="focus-dot"></span><div class="e-cover__tools"><button class="ibtn" type="button" data-act="swap" aria-label="更换封面">${icon('replay')}</button><button class="ibtn" type="button" data-act="focus" aria-label="焦点" aria-pressed="false">${icon('focus')}</button><button class="ibtn" type="button" data-act="nocover" aria-label="移除封面">${icon('x')}</button></div></div>`
+    return c ? `<div class="e-cover" style="--fx:${c.fx}%;--fy:${c.fy}%"><div class="art pic"><img class="lz" src="${esc(c.url)}" alt="" style="object-position:${c.fx}% ${c.fy}%"></div><span class="focus-dot"></span><div class="e-cover__tools"><button class="ibtn" type="button" data-act="swap" aria-label="更换封面">${icon('replay')}</button><button class="ibtn" type="button" data-act="focus" aria-label="焦点" aria-pressed="false">${icon('focus')}</button><button class="ibtn" type="button" data-act="nocover" aria-label="移除封面">${icon('x')}</button></div></div>`
       : `<button class="add-cover" type="button" data-act="addcover">${icon('image')}添加封面</button>`
   }
   const sideAct = (p) => p.status === 'published' || p.status === 'scheduled' ? `<button class="danger-link" type="button" data-act="unlist">${icon('takedown')}下架</button>` : p.status === 'unlisted' ? `<button class="danger-link" type="button" data-act="relist">${icon('upload')}重新上架</button>` : '<span></span>'
@@ -1271,8 +1316,8 @@
       $('#g-d').textContent = $('#f-sd').value || $('#f-exc').value || p.auto_excerpt
       const og = p.og || p.cover
       $('#og-pick').innerHTML = og
-        ? `<div class="cover-pick"><div class="art pic"><img src="${esc(og.url)}" alt=""></div><div class="og-tools">${p.og ? `<button class="ibtn" type="button" data-act="og-x" aria-label="改用封面或自动生成">${icon('x')}</button>` : ''}<button class="ibtn" type="button" data-act="og-up" aria-label="选择分享图">${icon('media')}</button></div></div>`
-        : `<div class="cover-pick"><div class="art pic"><img src="/og/${esc(p.slug)}.png?t=${encodeURIComponent($('#f-st').value || title.textContent)}" alt=""></div><div class="og-tools"><button class="ibtn" type="button" data-act="og-up" aria-label="选择分享图">${icon('media')}</button></div></div>`
+        ? `<div class="cover-pick"><div class="art pic"><img class="lz" src="${esc(og.url)}" alt=""></div><div class="og-tools">${p.og ? `<button class="ibtn" type="button" data-act="og-x" aria-label="改用封面或自动生成">${icon('x')}</button>` : ''}<button class="ibtn" type="button" data-act="og-up" aria-label="选择分享图">${icon('media')}</button></div></div>`
+        : `<div class="cover-pick"><div class="art pic"><img class="lz" src="/og/${esc(p.slug)}.png?t=${encodeURIComponent($('#f-st').value || title.textContent)}" alt=""></div><div class="og-tools"><button class="ibtn" type="button" data-act="og-up" aria-label="选择分享图">${icon('media')}</button></div></div>`
     }
     seo()
 
@@ -2230,11 +2275,11 @@
   const RIM_SW = ['#B4D8F4', '#8CC2EE', '#6C8EAD', '#EFBCCA', '#FFFFFF', '#5A5458']
   /* the cover picture in the inspector, framed the way the cover frames a picked part (.cover__px--crop in site.css), in a 2:1 box */
   function bgThumb(m, c) {
-    if (!c) return `<img src="${esc(m.url)}" alt="">`
+    if (!c) return `<img class="lz" src="${esc(m.url)}" alt="">`
     const a = m.w / m.h, bh = .5, cx = c.x + c.w / 2, cy = c.y + c.h / 2
     const dw = Math.max(1, bh * a, Math.min(1 / c.w, bh * a / c.h)), dh = dw / a
     const l = Math.min(0, Math.max(1 - dw, .5 - cx * dw)), t = Math.min(0, Math.max(bh - dh, bh / 2 - cy * dh))
-    return `<img class="crop-fit" src="${esc(m.url)}" alt="" style="width:${(dw * 100).toFixed(2)}%;left:${(l * 100).toFixed(2)}%;top:${(t / bh * 100).toFixed(2)}%">`
+    return `<img class="lz crop-fit" src="${esc(m.url)}" alt="" style="width:${(dw * 100).toFixed(2)}%;left:${(l * 100).toFixed(2)}%;top:${(t / bh * 100).toFixed(2)}%">`
   }
   const coverInsp = (c) => `
       <div class="row2"><span>高度</span>${sgHTML('ch', [['s', '中'], ['m', '高'], ['l', '满屏']], c.height || 'm')}</div>
@@ -3044,7 +3089,7 @@
         <div class="two" data-in>
           <div class="fs">${field('seo-tpl', '标题模板', s.title_tpl, 'input', 'maxlength="80"')}${field('seo-desc', '默认描述', s.desc, 'area', 'maxlength="200"')}
             <div class="f"><span class="lb">验证</span><div class="fs"><div class="pre"><span>Google</span><input class="fld" id="seo-google" aria-label="Google 验证" value="${esc(s.google)}"></div><div class="pre"><span>Bing</span><input class="fld" id="seo-bing" aria-label="Bing 验证" value="${esc(s.bing)}"></div><div class="pre"><span>百度</span><input class="fld" id="seo-baidu" aria-label="百度验证" value="${esc(s.baidu)}"></div></div></div></div>
-          <div class="fs"><div class="f"><span class="lb">默认分享图</span><div class="cover-pick" id="og-site"><div class="art pic"><img src="${d.og ? esc(d.og.url) : '/og/site.png?t=' + Date.now()}" alt=""></div><div class="og-tools">${d.og ? `<button class="ibtn" type="button" data-act="og-x" aria-label="改回自动生成">${icon('x')}</button>` : ''}<button class="ibtn" type="button" data-act="og-up" aria-label="选择分享图">${icon('media')}</button></div></div></div>${field('seo-robots', 'robots.txt', s.robots, 'code', 'maxlength="2000" spellcheck="false"')}</div>
+          <div class="fs"><div class="f"><span class="lb">默认分享图</span><div class="cover-pick" id="og-site"><div class="art pic"><img class="lz" src="${d.og ? esc(d.og.url) : '/og/site.png?t=' + Date.now()}" alt=""></div><div class="og-tools">${d.og ? `<button class="ibtn" type="button" data-act="og-x" aria-label="改回自动生成">${icon('x')}</button>` : ''}<button class="ibtn" type="button" data-act="og-up" aria-label="选择分享图">${icon('media')}</button></div></div></div>${field('seo-robots', 'robots.txt', s.robots, 'code', 'maxlength="2000" spellcheck="false"')}</div>
         </div>
         <h2 class="sec-t" data-in>逐篇检查</h2>
         <div class="seo-t" data-in>

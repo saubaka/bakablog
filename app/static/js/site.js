@@ -137,6 +137,84 @@
     })
   }
 
+  /* ---- pictures (site.css "pictures on their way") ------------------------------------------------------------------
+     Every picture in a frame (.art), the home cover's aside, which has an entrance of its own. One already at hand shows
+     as it is. One still coming keeps a pale blue in its place; the light passing over the blue runs only while the frame
+     is on screen (checked in the scroll frame, see reveal: no observer), and starts in step with the others. When the
+     picture has come, it is measured with the rest in the next scroll frame: in sight, it is decoded and fades up out of
+     the blue as it settles in; out of sight, it just shows, without an entrance nobody would see (while the home cover
+     opened, pictures settling below it left holes in the cover for a frame or two).
+     Pictures that came are held on to (a few dozen), so a page drawn again with them, say going back, has them
+     complete the moment it is put in instead of waiting a moment behind the blue. The files themselves stay in the
+     browser's cache for good: a picture never changes under its address (a replaced one gets a new one), so the server
+     says they never go stale */
+  const SWEEP = 2400
+  const held = new Map(), waiting = new Map(), ready = new Map()
+  const holdPic = (im) => {
+    const s = im.currentSrc || im.src
+    if (!s || !im.naturalWidth || held.has(s)) return
+    held.set(s, im)
+    if (held.size > 60) held.delete(held.keys().next().value)
+  }
+  const inStep = (el) => el.style.setProperty('--ph', -Math.round(performance.now() % SWEEP) + 'ms')
+  function came(im) {
+    const box = im.parentElement, since = box && waiting.get(box)
+    if (since === undefined) return
+    waiting.delete(box)
+    if (!im.naturalWidth) { box.classList.remove('lzw', 'lzv'); box.classList.add('lze'); return }
+    holdPic(im)
+    /* a card's picture flying in takes this one's place: it is hidden until the copy lands (land), and must be whole
+       by then, not still under the blue for a frame */
+    if ('land' in box.dataset) { settle(box, false, since); return }
+    ready.set(box, [since, im])
+    askFrame()
+  }
+  function settle(box, on, since) {
+    box.classList.remove('lzw', 'lzv')
+    if (!on || !box.isConnected || 'land' in box.dataset) return
+    const k = calm || performance.now() - since < 260 ? 'lzq' : 'lzi'
+    box.classList.add(k)
+    setTimeout(() => box.classList.remove(k), k === 'lzq' ? 340 : 1000)
+  }
+  function pics(scope) {
+    let more = false
+    $$('.art > img', scope).forEach((im) => {
+      if (im.classList.contains('lz') || im.closest('.hero')) return
+      im.classList.add('lz')
+      const box = im.parentElement
+      if (im.complete) { if (im.naturalWidth) holdPic(im); else box.classList.add('lze'); return }
+      box.classList.add('lzw')
+      waiting.set(box, performance.now())
+      im.addEventListener('load', () => came(im), { once: true })
+      im.addEventListener('error', () => came(im), { once: true })
+      more = true
+    })
+    if (more) askFrame()
+  }
+  onFrame(() => {
+    if (!waiting.size && !ready.size) return
+    const vh = innerHeight, flip = [], come = []
+    const seen = (box) => { const b = box.getBoundingClientRect(); return b.width > 0 && b.bottom > 0 && b.top < vh }
+    waiting.forEach((t, box) => {
+      if (!box.isConnected) { waiting.delete(box); return }
+      const on = seen(box)
+      if (on !== box.classList.contains('lzv')) flip.push([box, on])
+    })
+    ready.forEach(([since, im], box) => come.push([box, box.isConnected && seen(box), since, im]))
+    ready.clear()
+    /* one in sight is decoded before the blue lifts, so it never shows half drawn; one out of sight is left for the
+       browser to decode when it is needed, as before: decoding them all at once took the raster threads away from the
+       home cover while it opened, and it showed holes for a frame or two */
+    if (flip.length || come.length) return () => {
+      flip.forEach(([box, on]) => { if (on) inStep(box); box.classList.toggle('lzv', on) })
+      come.forEach(([box, on, since, im]) => {
+        if (!on || !im.decode) { settle(box, on, since); return }
+        const done = () => settle(box, true, since)
+        im.decode().then(done, done)
+      })
+    }
+  }, false)
+
   /* ---- navigation: the old page fades out on the live page while the next one loads, then the next one rises in ------
      Not a view transition: in Safari its picture of the old page was cut away at once instead of fading, the new page
      under it was redrawn only every few frames until the end, and a card's picture flying into the post stuttered and
@@ -279,6 +357,7 @@
     const page = view.dataset.page
     setNav(page === 'post' ? 'blog' : page)
     ;({ home: initHome, blog: initBlog, post: initPost, search: initSearch, lost: initLost }[page] || (() => {}))()
+    pics(view)
     reveal(view)
     pointerFx(view)
     changed()
@@ -436,7 +515,7 @@
       b.classList.add('loading'); b.style.width = b.offsetHeight + 'px'
       const offset = Number(more.dataset.offset || 0), years = $$('.year', list), after = years.length ? years[years.length - 1].dataset.year : ''
       const sk = [0, 1, 2].map((i) => `<div class="skel-card" aria-hidden="true" style="--d:${i * 90}ms"><div><div class="skel t"></div><div class="skel p"></div><div class="skel m"></div></div><div class="skel a"></div></div>`).join('')
-      const [res] = await Promise.all([fetch(`/blog/more?offset=${offset}&after=${encodeURIComponent(after)}`), wait(calm ? 0 : 260).then(() => list.insertAdjacentHTML('beforeend', sk))])
+      const [res] = await Promise.all([fetch(`/blog/more?offset=${offset}&after=${encodeURIComponent(after)}`), wait(calm ? 0 : 260).then(() => { list.insertAdjacentHTML('beforeend', sk); $$('.skel-card', list).forEach(inStep) })])
       const html = await res.text()
       await wait(calm ? 0 : 520)
       const sks = $$('.skel-card', list)
@@ -449,7 +528,7 @@
       more.dataset.offset = offset + nodes.filter((n) => n.classList.contains('card')).length
       const hasMore = res.headers.get('X-More') === '1', kept = extras.get(key)
       extras.set(key, { html: (kept ? kept.html : '') + html, offset: more.dataset.offset, done: !hasMore })
-      reveal(list); pointerFx(list)
+      pics(list); reveal(list); pointerFx(list)
       b.removeAttribute('aria-busy')
       if (hasMore) {
         /* keeps turning while it fades out */
@@ -533,6 +612,7 @@
     box.innerHTML = `<i class="lightbox__bg" aria-hidden="true"></i><div class="art pic"><img src="${img.currentSrc || img.src}" alt="${esc(img.alt)}"></div>`
     const art = $('.art', box), bg = $('.lightbox__bg', box)
     document.body.appendChild(box); root.classList.add('lb-open'); changed()
+    pics(box)
     const ease = getComputedStyle(root).getPropertyValue('--spring-soft').trim() || 'ease-out'
     /* the big picture moved and scaled over the small one */
     const over = () => {
