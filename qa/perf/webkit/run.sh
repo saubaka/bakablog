@@ -5,6 +5,8 @@
 # installed) and ScreenCaptureKit, which needs the Screen Recording permission (the capture works with the window
 # covered by other windows). A WebKit window opens for the length of the recording and closes again.
 #   qa/perf/webkit/run.sh <out dir> <seconds> '<steps json>' [upstream, default the QA site]
+#   START=<path> opens that page first (default /). The admin: UP_COOKIE="$(.venv/bin/python qa/perf/webkit/login.py)"
+#   START='/admin/#/posts' (the proxy logs in for the browser; see login.py)
 #   steps: [["selector", ms], ["!selector", ms], ["@/path", ms], ...]  (! scrolls it into view instead of clicking,
 #          @ follows a link to that path, e.g. a missing page; "~600" scrolls 600 px further smoothly, "#0" jumps there)
 #   then: .venv/bin/python qa/perf/webkit/timeline.py <out dir>     (bursts of change, biggest one-frame jumps, stalls)
@@ -21,7 +23,7 @@ swiftc -O "$HERE/cap.swift" -o "$TMP/cap" 2>/dev/null || { echo "swiftc failed (
 rm -rf "$OUT"; mkdir -p "$OUT"; : > "$OUT.log"
 "$ROOT/.venv/bin/python" "$HERE/proxy.py" 5420 "$UP" "$STEPS" "$OUT.log" & PX=$!; disown $PX
 sleep 1
-open -n -a "$WK/Playwright.app" --env DYLD_FRAMEWORK_PATH="$WK" --env DYLD_LIBRARY_PATH="$WK" --args --user-data-dir="$TMP/profile" "http://127.0.0.1:5420/"
+open -n -a "$WK/Playwright.app" --env DYLD_FRAMEWORK_PATH="$WK" --env DYLD_LIBRARY_PATH="$WK" --args --user-data-dir="$TMP/profile" "http://127.0.0.1:5420${START:-/}"
 for _ in $(seq 1 50); do grep -q '"x"' "$OUT.log" && break; sleep .2; done
 # our own window: another Playwright WebKit (headless, from some other project) may be running too, so look for the
 # profile folder made for this recording, not just the program

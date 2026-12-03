@@ -35,6 +35,9 @@ DEFAULTS = {
             'fx': {'hearts': True, 'petals': False, 'boot': False, 'cursor': True},
             # blocks fade in as they come up from the bottom of the screen and out as they leave at the top
             'scroll': {'mode': 'both', 'style': 'rise', 'amp': 'm'},
+            # the blurred fade at the top of the screen on every page of the site (the user found it too high and too strong
+            # at what is now 'l', 2026-12-03): height, how much it blurs, how much light wash
+            'veil': {'on': True, 'h': 'm', 'blur': 'm', 'tint': 'm'},
             'cursor': {
                 'ring_on': True, 'ring_style': 'disc', 'ring_size': 'm', 'ring_alpha': 'm', 'ring_width': 'm',
                 'stretch': True, 'feel': 'smooth',

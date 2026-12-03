@@ -2,7 +2,8 @@
 <!doctype html>
 {%- set fx = theme.fx or {} -%}
 {%- set sfx = theme.scroll or {} -%}
-<html lang="zh-CN" data-p="a" data-theme="light" data-motion="{{ theme.motion }}" data-font="{{ theme.font }}" data-sfx="{{ sfx.mode or 'both' }}" data-sfx-style="{{ sfx.style or 'rise' }}" data-sfx-amp="{{ sfx.amp or 'm' }}" data-fx="{{ ['hearts' if fx.hearts, 'petals' if fx.petals, 'boot' if fx.boot, 'cursor' if fx.cursor]|select|join(' ') }}"{% if theme.primary|lower != '#8cc2ee' %} style="--brand: {{ theme.primary }}; --brand-btn: color-mix(in srgb, {{ theme.primary }} 55%, white)"{% endif %}>
+{%- set veil = theme.veil or {} -%}
+<html lang="zh-CN" data-p="a" data-theme="light" data-motion="{{ theme.motion }}" data-font="{{ theme.font }}" data-sfx="{{ sfx.mode or 'both' }}" data-sfx-style="{{ sfx.style or 'rise' }}" data-sfx-amp="{{ sfx.amp or 'm' }}" data-veil="{{ 'on' if veil.on is not sameas false else 'off' }}" data-veil-h="{{ veil.h or 'm' }}" data-veil-b="{{ veil.blur or 'm' }}" data-veil-t="{{ veil.tint or 'm' }}" data-fx="{{ ['hearts' if fx.hearts, 'petals' if fx.petals, 'boot' if fx.boot, 'cursor' if fx.cursor]|select|join(' ') }}"{% if theme.primary|lower != '#8cc2ee' %} style="--brand: {{ theme.primary }}; --brand-btn: color-mix(in srgb, {{ theme.primary }} 55%, white)"{% endif %}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

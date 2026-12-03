@@ -263,6 +263,8 @@
   .e-side .sg button { flex: 1; }
   .tabpane { display: none; }
   .tabpane.on { display: grid; animation: rise var(--t-std) var(--ease-out) both, rise-f var(--t-std) var(--ease-out) both; }
+  /* the pane open when the editor is drawn comes in with the page and the panel (admin.js sideIn), not on its own */
+  .tabpane.on.still { animation: none; }
   .gpreview { padding: 14px 16px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
   .gpreview .u { font-size: 12.5px; color: var(--ink-3); }
   .gpreview b { display: block; margin: 2px 0 4px; font-size: 16px; line-height: 1.4; color: var(--link); font-weight: 600; }
@@ -361,6 +363,11 @@
   /* the scroll effect in a box of its own: the cards follow the box's scroll (view() takes the nearest scroller), with
      the same keyframes as the site; the band is a share of the box instead of the screen */
   .sfx-stage { position: relative; border-radius: 20px; overflow: hidden; border: 1px solid var(--line); background: var(--bg); }
+  /* the top veil of the site, in a box: the page runs up under it with a little island over it (site.css data-veil-*) */
+  .veil-demo { isolation: isolate; height: 230px; }
+  .veil-demo__page { display: grid; gap: 10px; padding: 0 14px 14px; }
+  .veil-demo .veil { position: absolute; --veil-h: var(--vh, 88px); --sp: 1; }
+  .veil-demo__isle { position: absolute; z-index: 40; left: 50%; top: 12px; translate: -50% 0; width: 132px; height: 34px; border-radius: 17px; background: rgba(255, 255, 255, .93); border: 1px solid var(--line); box-shadow: var(--float); }
   .sfx-demo { --sfx-y: 26px; --sfx-s: .97; --sfx-d: 64px; --sfx-ty: var(--sfx-y); --sfx-sc: var(--sfx-s);
     height: 236px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 14px 64px 14px 16px; display: grid; gap: 10px; align-content: start; }
   .sfx-demo::-webkit-scrollbar { display: none; }

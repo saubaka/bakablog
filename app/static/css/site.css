@@ -1,5 +1,7 @@
 /* sauのblog · 前台样式。只有浅色：暖灰字、浅蓝、浅粉。 */
 @layer reset, tokens, base, layout, components, pages, motion, sample;
+/* the veil steps aside while a picture is open large (.lb-open), softly: a number, so it can be eased */
+@property --lbv { syntax: '<number>'; inherits: true; initial-value: 1; }
 
 @layer reset {
   *, *::before, *::after { box-sizing: border-box; }
@@ -56,7 +58,7 @@
     --cursor-pink: #F9DAE2; --cursor-rose: #D6AEA8;
     /* the pointer's dot is light (the user's choice, 2026-11-26) */
     --cursor-dot: #FFF7F9;
-    --sel: var(--blue-200); --shade: 150, 130, 140; --veil: 252, 251, 251; --scrim: 90, 84, 88;
+    --sel: var(--blue-200); --shade: 150, 130, 140; --veil: 252, 251, 251; --scrim: 90, 84, 88; --bg-rgb: 248, 246, 247;
     /* a picture on its way: one pale blue in its place, and a soft white light passing over it */
     --lz-bg: var(--blue-100); --lz-hi: rgba(255, 255, 255, .72);
     --glass: rgba(255, 255, 255, .64); --glass-hi: rgba(255, 255, 255, .86); --glass-line: rgba(255, 255, 255, .8); --glass-card: rgba(255, 255, 255, .76);
@@ -78,7 +80,11 @@
   .orbs { position: fixed; z-index: -1; inset: 0; pointer-events: none; background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg) 40%, var(--bg-2) 100%); }
   /* the top of the screen fades out under a blur that grows once the page scrolls */
   .veil { position: fixed; z-index: 30; left: 0; right: 0; top: 0; height: calc(var(--veil-h, 112px) + env(safe-area-inset-top, 0px)); pointer-events: none; }
-  .veil i, .veil b { position: absolute; inset: 0; opacity: var(--sp, 0); }
+  .veil i, .veil b { position: absolute; inset: 0; opacity: calc(var(--sp, 0) * var(--lbv, 1)); }
+  /* a picture open large lies under the veil (site.js zoom): the veil fades away while it opens and back over it as it
+     goes back into the page. On the layers, not on .veil: an opacity there would cut the blur off from what is behind */
+  .site .veil { transition: --lbv .32s var(--ease-out); }
+  .lb-open .site .veil { --lbv: 0; }
   .veil i { -webkit-backdrop-filter: blur(var(--b)) saturate(var(--s, 1)); backdrop-filter: blur(var(--b)) saturate(var(--s, 1)); -webkit-mask-image: linear-gradient(to top, transparent var(--m0), #000 var(--m1), #000 var(--m2), transparent var(--m3)); mask-image: linear-gradient(to top, transparent var(--m0), #000 var(--m1), #000 var(--m2), transparent var(--m3)); }
   .veil i:nth-child(1) { --b: .5px; --m0: 0%; --m1: 16.7%; --m2: 33.3%; --m3: 50%; }
   .veil i:nth-child(2) { --b: 1.5px; --m0: 16.7%; --m1: 33.3%; --m2: 50%; --m3: 66.7%; }
@@ -88,6 +94,23 @@
   .veil i:nth-child(6) { --b: 16px; --s: 1.5; --m0: 83.3%; --m1: 100%; --m2: 100%; --m3: 101%; }
   .veil b { background: linear-gradient(rgba(var(--veil), .88) 0%, rgba(var(--veil), .72) 36%, rgba(var(--veil), .34) 68%, rgba(var(--veil), 0) 100%); }
   @media (max-width: 640px) { .veil { --veil-h: 64px; } }
+  /* the site's veil as set in the admin (主题 → 顶部遮罩; html data-veil-*, or the preview box there): its height, how
+     much each layer blurs (--vb scales them all) and how much light wash (--vt). 'l' is what it was before the
+     settings; the admin's own veil (no .site around it) stays as it is */
+  [data-veil-h="s"] { --vh: 64px; } [data-veil-h="m"] { --vh: 88px; } [data-veil-h="l"] { --vh: 112px; }
+  [data-veil-b="0"] { --vb: 0; } [data-veil-b="s"] { --vb: .45; } [data-veil-b="m"] { --vb: .7; } [data-veil-b="l"] { --vb: 1; }
+  [data-veil-t="0"] { --vt: 0; } [data-veil-t="s"] { --vt: .45; } [data-veil-t="m"] { --vt: .7; } [data-veil-t="l"] { --vt: 1; }
+  :is(.site, .veil-demo) .veil { --veil-h: var(--vh, 88px); }
+  @media (max-width: 640px) { :is(.site, .veil-demo) .veil { --veil-h: calc(var(--vh, 88px) * .58); } }
+  :is(.site, .veil-demo) .veil i:nth-child(1) { --b: calc(.5px * var(--vb, .7)); }
+  :is(.site, .veil-demo) .veil i:nth-child(2) { --b: calc(1.5px * var(--vb, .7)); }
+  :is(.site, .veil-demo) .veil i:nth-child(3) { --b: calc(3px * var(--vb, .7)); }
+  :is(.site, .veil-demo) .veil i:nth-child(4) { --b: calc(6px * var(--vb, .7)); }
+  :is(.site, .veil-demo) .veil i:nth-child(5) { --b: calc(10px * var(--vb, .7)); }
+  :is(.site, .veil-demo) .veil i:nth-child(6) { --b: calc(16px * var(--vb, .7)); }
+  :is(.site, .veil-demo) .veil b { background: linear-gradient(rgba(var(--veil), calc(.88 * var(--vt, .7))) 0%, rgba(var(--veil), calc(.72 * var(--vt, .7))) 36%, rgba(var(--veil), calc(.34 * var(--vt, .7))) 68%, rgba(var(--veil), 0) 100%); }
+  /* nothing to draw is not drawn: a blur of 0px still costs as much as one that shows */
+  [data-veil="off"] .site .veil, [data-veil-b="0"] :is(.site, .veil-demo) .veil i, :is(.site, .veil-demo)[data-veil-b="0"] .veil i, [data-veil-t="0"] :is(.site, .veil-demo) .veil b, :is(.site, .veil-demo)[data-veil-t="0"] .veil b { display: none; }
   ::selection { background: var(--sel); color: var(--ink); }
   ::placeholder { color: var(--ink-3); opacity: 1; }
   h1, h2, h3 { font-family: var(--font-head); font-weight: 700; line-height: 1.25; letter-spacing: .01em; text-wrap: balance; }
@@ -160,8 +183,7 @@
   .face-note b { font-size: 14.5px; font-weight: 600; color: var(--ink); }
   .face-note.bad .ok i { background: var(--pink-100); color: var(--ink-2); }
   .island.is-bad { border-color: var(--pink-300); }
-  .lb-open .island.lift { z-index: 85; }
-  .lb-open .island:is([data-face="note-a"], [data-face="note-b"]) { z-index: 85; opacity: 1; scale: 1; translate: -50% 0; filter: none; pointer-events: auto; }
+  .lb-open .island:is([data-face="note-a"], [data-face="note-b"]) { opacity: 1; scale: 1; translate: -50% 0; filter: none; pointer-events: auto; }
   /* the same words while searching, under the search box (above it on a phone) instead of taking the island away */
   .s-note { display: flex; align-items: center; gap: 8px; padding: 10px 12px; font-size: 14px; font-weight: 600; color: var(--ink-2); }
   .s-note i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--pink-100); color: var(--ink-2); }
@@ -439,10 +461,24 @@
   .around small { font-size: 13px; color: var(--ink-3); }
   .around b { font-family: var(--font-head); font-size: 17px; transition: color var(--t-fast); }
   .around a:hover b { color: var(--hover); }
-  .lightbox { position: fixed; z-index: 80; inset: 0; display: grid; place-items: center; padding: 24px; cursor: zoom-out; }
+  /* under the veil (30), the arrow and the petals (35) and the island (40): they step aside while it is open (.lb-open)
+     and come back over the picture as it goes back into the page, instead of the picture flying over them */
+  .lightbox { position: fixed; z-index: 28; inset: 0; cursor: zoom-out; }
   /* the backdrop is its own layer, so it can fade while the picture stays whole on its way */
-  .lightbox__bg { position: absolute; inset: 0; background: color-mix(in srgb, var(--bg) 82%, transparent); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
-  .lightbox .art { position: relative; width: min(1100px, 100%); aspect-ratio: 16 / 9; box-shadow: var(--float); }
+  /* it comes and goes by --lbk (site.js zoom): its blur and its wash grow and shrink together. Not by opacity: in
+     Safari a blur behind a layer that is fading went away in the first frame, and only the wash faded */
+  .lightbox__bg { position: absolute; inset: 0; background: rgba(var(--bg-rgb), calc(.82 * var(--lbk, 1))); -webkit-backdrop-filter: blur(calc(6px * var(--lbk, 1))); backdrop-filter: blur(calc(6px * var(--lbk, 1))); }
+  /* the picture, in the middle of the screen, with room round it for its shadow (.lb-shade, its own layer that fades):
+     Safari draws a moving layer only within its box, and cut off a shadow that reached outside it. site.js moves and
+     scales it from the top left corner of the picture. Clicks go through it to the backdrop */
+  .lb-pic { position: fixed; z-index: 28; left: 50%; top: 50%; translate: -50% -50%; padding: 64px; transform-origin: 64px 64px; pointer-events: none; }
+  /* on its way back it is on the page (site.js zoom), so it scrolls with the picture it goes back to */
+  .lb-pic.lb-back { position: absolute; translate: none; }
+  /* what holds it: as large as the page (its height set by site.js as the picture goes back), and what reaches past
+     it is cut off. On the page, the room round the picture for its shadow reached past the edge of a phone's screen,
+     and the page was wider for a moment. Open, the picture is fixed to the screen and this does not cut it */
+  .lb-lane { position: absolute; z-index: 28; left: 0; top: 0; width: 100%; height: 0; overflow: hidden; overflow: clip; pointer-events: none; }
+  .lb-shade { position: absolute; inset: 64px; border-radius: var(--r-lg); box-shadow: var(--float); }
   @media (max-width: 640px) { .around { grid-template-columns: 1fr; } .around a:last-child { text-align: left; } .prose { font-size: 16.5px; } }
 
   /* ---- error pages (404, 410, 500 …) ------------------------------------------------------------------------------
@@ -677,8 +713,9 @@
   /* changing page (site.js go): the old page fades out on the live page, the next one rises in. Not a view transition:
      in Safari its picture of the old page was cut away at once, and the new page was redrawn only every few frames */
   #view.v-leave { animation: 180ms var(--ease-fade) forwards fade-out; pointer-events: none; }
-  /* a card's picture on its way into the post, or back into its card: a copy fixed above the page, moved by site.js */
-  .fly { position: fixed; z-index: 25; overflow: hidden; pointer-events: none; }
+  /* a card's picture on its way into the post, or back into its card: a copy above the page, moved by site.js. On the
+     page, not fixed to the screen: scrolled on the way, it goes along with the picture */
+  .fly { position: absolute; z-index: 25; overflow: hidden; pointer-events: none; }
   .fly img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .fly.out { animation: 180ms var(--ease-fade) forwards fade-out; }
   /* view transitions still used inside a page (list and grid, the big picture): the old picture fades out on top of the
@@ -712,11 +749,11 @@
   @keyframes back-out { to { opacity: 0; translate: -16px 0; scale: .7; } }
   .js .back.out { animation: back-out .24s var(--ease-in) forwards; pointer-events: none; }
   .hero__img img { width: 100%; height: 100%; object-fit: cover; }
-  .lightbox .art img { object-fit: contain; background: var(--surface-2); }
+  .lb-pic .art img { object-fit: contain; background: var(--surface-2); }
   /* the box takes the picture's own shape (--ar, from site.js zoom) and the largest size that fits the screen: at most
      1100px wide and 86% of the screen high. It used to be as wide as it could and only capped in height, so a picture
      taller than that at full width (square ones, ones standing up, many crops) was cut off at the bottom */
-  .lightbox .art.pic { width: min(1100px, 100%, calc(86vh * var(--ar, 1.5))); aspect-ratio: var(--ar, 1.5); }
+  .lb-pic .art.pic { width: min(1100px, calc(var(--lbw, 100vw) - 48px), calc(86vh * var(--ar, 1.5))); aspect-ratio: var(--ar, 1.5); }
   .fig .art.pic { aspect-ratio: auto; background: var(--surface-2); }
   .fig .art.pic img { height: auto; max-height: 70vh; object-fit: contain; }
   /* a crop of a linked picture: the box has the crop's shape and the whole picture is placed inside it (render._framed) */
@@ -1116,6 +1153,9 @@
   .petal svg + svg { transform: rotateY(180deg); }
   .petal__v { fill: none; stroke: var(--pink-50); stroke-width: .7; stroke-linecap: round; opacity: .8; }
   @keyframes petals-in { from { opacity: 0; } }
+  /* a picture open large lies under them: they fade away, and in again once it is closed */
+  .lb-open .petals { animation: petals-lb .32s var(--ease-out) forwards; }
+  @keyframes petals-lb { to { opacity: 0; } }
   .boot { position: fixed; z-index: 95; inset: 0; display: grid; place-items: center; background: var(--bbg, var(--bg)); --bd: 1s; animation: boot-out .45s var(--bd) var(--ease-out) forwards; }
   .boot[data-sp="s"] { --bd: .7s; } .boot[data-sp="m"] { --bd: 1s; } .boot[data-sp="l"] { --bd: 1.4s; }
   .boot[data-be="lift"] { animation-name: boot-out-lift; }

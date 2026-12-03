@@ -257,6 +257,23 @@ def test_blog_shows_the_grid_by_default(admin, client):
     assert admin.put('/pages', json=p).get_json()['blog']['view'] == 'list'
 
 
+def test_top_veil_settings(admin, client):
+    p = admin.get('/pages').get_json()
+    assert p['theme']['veil'] == {'on': True, 'h': 'm', 'blur': 'm', 'tint': 'm'}
+    assert 'data-veil="on" data-veil-h="m" data-veil-b="m" data-veil-t="m"' in client.get('/blog').get_data(as_text=True)
+    p['theme']['veil'] = {'on': False, 'h': 's', 'blur': '0', 'tint': 'l'}
+    assert admin.put('/pages', json=p).get_json()['theme']['veil'] == {'on': False, 'h': 's', 'blur': '0', 'tint': 'l'}
+    assert 'data-veil="off" data-veil-h="s" data-veil-b="0" data-veil-t="l"' in client.get('/').get_data(as_text=True)
+    p['theme']['veil'] = {'on': 1, 'h': 'xl', 'blur': 9, 'tint': None}
+    assert admin.put('/pages', json=p).get_json()['theme']['veil'] == {'on': True, 'h': 'm', 'blur': 'm', 'tint': 'm'}
+    # a save without it keeps what was there
+    p['theme']['veil'] = {'on': True, 'h': 'l', 'blur': 's', 'tint': 's'}
+    admin.put('/pages', json=p)
+    q = admin.get('/pages').get_json()
+    del q['theme']['veil']
+    assert admin.put('/pages', json=q).get_json()['theme']['veil'] == {'on': True, 'h': 'l', 'blur': 's', 'tint': 's'}
+
+
 def test_old_database_gets_the_name_column(tmp_path, monkeypatch):
     path = tmp_path / 'blog.db'
     con = sqlite3.connect(path)

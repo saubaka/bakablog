@@ -5,6 +5,8 @@
 # waits the given ms. The script reports the window's place and each step to /__log, written to the log.
 # Every picture (/media/) that reaches the proxy is written to the log too ({"media": path}): one the browser had in its
 # cache never gets here. SLOW_MEDIA=<ms> holds each picture back that long, to see pictures on their way.
+# UP_COOKIE=<Cookie header> is sent upstream with every request instead of the browser's own (login.py makes one for
+# the admin). START=<path> in run.sh opens that page first, e.g. '/admin/#/posts'; "@<path>" steps work there too.
 # python proxy.py <port> <upstream> <steps json> <log file>
 import json
 import os
@@ -35,7 +37,7 @@ JS = """
     }
     const scroll = sel[0] === '!'
     let el
-    if (sel[0] === '@') { el = document.createElement('a'); el.href = sel.slice(1); document.querySelector('#view').append(el) }
+    if (sel[0] === '@') { el = document.createElement('a'); el.href = sel.slice(1); (document.querySelector('#view') || document.body).append(el) }
     else el = document.querySelector(scroll ? sel.slice(1) : sel)
     log((scroll ? 'scroll ' : 'click ') + sel + (el ? '' : ' MISSING'))
     if (el) { if (scroll) el.scrollIntoView({ block: 'center' }); else el.click() }
@@ -81,10 +83,10 @@ class H(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(data)
             return
-        # OLD_DIR=<folder with another site.css / site.js> serves those instead, to compare a change with what was before
+        # OLD_DIR=<folder with another site.css / site.js / admin.css / admin.js> serves those instead, to compare a change with what was before
         old = os.environ.get('OLD_DIR')
         name = self.path.split('?')[0].rsplit('/', 1)[-1]
-        if old and self.path.startswith('/static/') and name in ('site.css', 'site.js'):
+        if old and self.path.startswith('/static/') and name in ('site.css', 'site.js', 'admin.css', 'admin.js'):
             data = open(os.path.join(old, name), 'rb').read()
             self.send_response(200)
             self.send_header('Content-Type', 'text/css; charset=utf-8' if name.endswith('.css') else 'text/javascript; charset=utf-8')
@@ -105,9 +107,12 @@ class H(BaseHTTPRequestHandler):
             if SLOW:
                 time.sleep(SLOW)
         req = urllib.request.Request(UP + self.path, data=body, method=method)
+        cookie = os.environ.get('UP_COOKIE')
         for k, v in self.headers.items():
-            if k.lower() not in ('host', 'connection', 'accept-encoding'):
+            if k.lower() not in ('host', 'connection', 'accept-encoding') and not (cookie and k.lower() == 'cookie'):
                 req.add_header(k, v)
+        if cookie:
+            req.add_header('Cookie', cookie)
         try:
             r = urllib.request.urlopen(req)
         except urllib.error.HTTPError as e:

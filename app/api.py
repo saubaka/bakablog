@@ -431,6 +431,7 @@ def clean_pages(p: dict) -> dict:
     b, s, lo, th = p.get('blog') or {}, p.get('search') or {}, p.get('lost') or {}, p.get('theme') or {}
     fx = th.get('fx') if isinstance(th.get('fx'), dict) else cur['theme'].get('fx', {})
     sc = th.get('scroll') if isinstance(th.get('scroll'), dict) else (cur['theme'].get('scroll') or {})
+    vl = th.get('veil') if isinstance(th.get('veil'), dict) else (cur['theme'].get('veil') or {})
     base_cur = cur['theme'].get('cursor') or settings.DEFAULTS['pages']['theme']['cursor']
     cur_cfg = clean_cursor(th.get('cursor'), base_cur) if isinstance(th.get('cursor'), dict) else clean_cursor(base_cur)
     base_boot = cur['theme'].get('boot') or settings.DEFAULTS['pages']['theme']['boot']
@@ -451,6 +452,10 @@ def clean_pages(p: dict) -> dict:
                   'scroll': {'mode': sc.get('mode') if sc.get('mode') in ('off', 'enter', 'both') else 'both',
                              'style': sc.get('style') if sc.get('style') in ('rise', 'zoom', 'fade') else 'rise',
                              'amp': sc.get('amp') if sc.get('amp') in ('s', 'm', 'l') else 'm'},
+                  'veil': {'on': bool(vl.get('on', True)),
+                           'h': vl.get('h') if vl.get('h') in ('s', 'm', 'l') else 'm',
+                           'blur': vl.get('blur') if vl.get('blur') in ('0', 's', 'm', 'l') else 'm',
+                           'tint': vl.get('tint') if vl.get('tint') in ('0', 's', 'm', 'l') else 'm'},
                   'cursor': cur_cfg, 'boot': boot_cfg},
     }
     seen = set()

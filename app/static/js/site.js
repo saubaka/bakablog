@@ -243,6 +243,28 @@
      under it was redrawn only every few frames until the end, and a card's picture flying into the post stuttered and
      doubled. A card's picture still flies into its post, and back into its card: a copy of it, moved here by hand. */
   const onScreen = (b) => b.width > 0 && b.bottom > 0 && b.top < innerHeight
+  /* --ease-out, cubic-bezier(.22, 1, .36, 1), as a function: for pictures moved frame by frame (land, zoom) */
+  const glideEase = (x) => {
+    if (x <= 0) return 0
+    if (x >= 1) return 1
+    const bz = (t, a, b) => 3 * a * t * (1 - t) * (1 - t) + 3 * b * t * t * (1 - t) + t * t * t
+    let lo = 0, hi = 1, t = x
+    for (let i = 0; i < 24; i++) { const v = bz(t, .22, .36); if (Math.abs(v - x) < 1e-5) break; if (v < x) lo = t; else hi = t; t = (lo + hi) / 2 }
+    return bz(t, 1, 1)
+  }
+  /* the time a picture moved frame by frame has been on its way, for its easing. A frame that came late moves it on
+     by about a frame and a half, not by all the time that went by: in Safari the first frame after a picture is opened
+     or closed large, or a new page is put in, can take 40 to 80 ms (the blur of the backdrop and the veil drawn
+     again), and the picture jumped a good part of its way at once. A screen that is slow all along still gets its
+     whole time (gap follows the usual frame) */
+  const pace = () => {
+    let at = 0, last = 0, gap = 1000 / 60
+    return (t) => {
+      if (last) { const d = t - last; at += Math.min(d, gap * 1.5); gap += (Math.min(d, 50) - gap) * .2 }
+      last = t
+      return at
+    }
+  }
   function lift(el) {
     const img = el && $('img', el)
     if (!img || !img.complete || !img.naturalWidth) return null
@@ -250,26 +272,53 @@
     if (!onScreen(b)) return null
     const g = document.createElement('div'), c = document.createElement('img')
     g.className = 'fly'
-    g.style.cssText = `left:${b.left}px;top:${b.top}px;width:${b.width}px;height:${b.height}px;border-radius:${getComputedStyle(el).borderRadius}`
+    /* placed on the page, not the screen: scrolled while the old page fades, it goes along with the picture */
+    g.style.cssText = `left:${b.left + scrollX}px;top:${b.top + scrollY}px;width:${b.width}px;height:${b.height}px;border-radius:${getComputedStyle(el).borderRadius}`
     c.alt = ''; c.decoding = 'sync'; c.src = img.currentSrc || img.src; c.style.objectPosition = img.style.objectPosition
     g.append(c)
     document.body.append(g)
     el.style.visibility = 'hidden'
     return g
   }
-  const drop = (g) => { if (!g) return; g.classList.add('out'); setTimeout(() => g.remove(), 300) }
-  /* to where the picture sits on the new page; it shows there once the copy has arrived and its own image is ready */
+  /* a copy that is not landing fades where it is on the page */
+  const drop = (g) => {
+    if (!g) return
+    g.classList.add('out'); setTimeout(() => g.remove(), 300)
+  }
+  /* the copy stays where it is on the screen while the page under it is swapped and scrolled: read before, put after */
+  const hold = (g) => {
+    if (!g) return () => {}
+    const b = g.getBoundingClientRect()
+    return () => { g.style.left = b.left + scrollX + 'px'; g.style.top = b.top + scrollY + 'px' }
+  }
+  /* to where the picture sits on the new page; it shows there once the copy has arrived and its own image is ready.
+     Moved frame by frame toward where the picture is in that frame, not where it was when the flight began: a card may
+     still be rising in (the copy landed where the card was, and the picture appeared a little further, a jump at the
+     end). On the page, not the screen: scrolled on the way, copy and picture go up together (fixed to the screen, the
+     copy stayed behind while the picture went on). An ease-out that does not overshoot: the spring went past the
+     picture and came back, which read as a roll back */
   function land(g, el) {
-    const b = el && el.getBoundingClientRect()
-    if (!b || !onScreen(b)) { if (el) delete el.dataset.land; drop(g); return }
+    const b0 = el && el.getBoundingClientRect()
+    if (!b0 || !onScreen(b0)) { if (el) delete el.dataset.land; drop(g); return }
     el.style.visibility = 'hidden'
-    const to = { left: b.left + 'px', top: b.top + 'px', width: b.width + 'px', height: b.height + 'px', borderRadius: getComputedStyle(el).borderRadius }
-    const from = { left: g.style.left, top: g.style.top, width: g.style.width, height: g.style.height, borderRadius: g.style.borderRadius }
-    const ease = getComputedStyle(root).getPropertyValue('--spring-soft').trim() || 'ease-out'
-    const flight = g.animate([from, to], { duration: 620, easing: ease, fill: 'forwards' }).finished
+    const from = { x: parseFloat(g.style.left), y: parseFloat(g.style.top), w: parseFloat(g.style.width), h: parseFloat(g.style.height), r: parseFloat(g.style.borderRadius) || 0 }
+    const toR = parseFloat(getComputedStyle(el).borderRadius) || 0
     const img = $('img', el)
-    const ready = img ? (img.complete ? Promise.resolve() : new Promise((r) => { img.addEventListener('load', r, { once: true }); img.addEventListener('error', r, { once: true }); setTimeout(r, 2000) })).then(() => img.decode().catch(() => {})) : null
-    Promise.all([flight, ready]).then(() => { el.style.visibility = ''; delete el.dataset.land; g.remove() }, () => g.remove())
+    let ready = !img
+    if (img) (img.complete ? Promise.resolve() : new Promise((r) => { img.addEventListener('load', r, { once: true }); img.addEventListener('error', r, { once: true }); setTimeout(r, 2000) })).then(() => img.decode().catch(() => {})).then(() => { ready = true })
+    const clock = pace(), D = 640
+    const step = (now) => {
+      if (!g.isConnected) { el.style.visibility = ''; delete el.dataset.land; return }
+      const k = Math.min(1, clock(now) / D), p = glideEase(k), b = el.getBoundingClientRect()
+      g.style.left = from.x + (b.left + scrollX - from.x) * p + 'px'
+      g.style.top = from.y + (b.top + scrollY - from.y) * p + 'px'
+      g.style.width = from.w + (b.width - from.w) * p + 'px'
+      g.style.height = from.h + (b.height - from.h) * p + 'px'
+      g.style.borderRadius = from.r + (toR - from.r) * p + 'px'
+      if (k < 1 || !ready) { requestAnimationFrame(step); return }
+      el.style.visibility = ''; delete el.dataset.land; g.remove()
+    }
+    requestAnimationFrame(step)
   }
   /* the next page starts loading when the pointer rests on a link, so it is usually there by the time the old page has
      faded out */
@@ -357,6 +406,8 @@
     if (seq !== navSeq) return
     closeSearch(true)
     stopPage()
+    if (lbShut) lbShut(true)
+    const put = hold(flying)
     view.innerHTML = next.innerHTML
     view.dataset.page = next.dataset.page
     document.title = doc.title
@@ -365,6 +416,7 @@
     scrolls.set(leaving, leftAt)
     root.classList.remove('lb-open')
     if (push) { curKey = newKey(); history.pushState({ k: curKey, inSite: true }, '', res.url); scrollTo(0, 0) } else { curKey = keyOf(); if (view.dataset.page === 'blog') { putBack(); layoutPref() } scrollTo(0, scrolls.get(curKey) || 0) }
+    put()
     shownAt = location.href
     /* where it lands: the post's picture, or the card of the post just left (only a card in sight, see land) */
     let spot = null
@@ -683,53 +735,178 @@
     }
     return best ? new URL(best, location.href).href : (im.currentSrc || im.src)
   }
+  /* --spring-soft as a function (its linear() points, evenly spaced): the big picture's way in, moved frame by frame */
+  let springPts = null
+  const springEase = (x) => {
+    if (!springPts) {
+      const m = getComputedStyle(root).getPropertyValue('--spring-soft').match(/linear\(([^)]*)\)/)
+      springPts = m ? m[1].split(',').map((v) => parseFloat(v)).filter((v) => !isNaN(v)) : []
+      if (springPts.length < 2) springPts = [0, 1]
+    }
+    if (x <= 0) return 0
+    if (x >= 1) return 1
+    const n = springPts.length - 1, i = Math.min(n - 1, Math.floor(x * n)), f = x * n - i
+    return springPts[i] + (springPts[i + 1] - springPts[i]) * f
+  }
+  /* a picture open large closes at once when the page changes under it (the browser's back) */
+  let lbShut = null
   /* a picture opened large: the backdrop fades in and the picture grows from its place in the text to the middle, and
-     back as it closes; the island steps aside meanwhile. Moved by hand, not a view transition: in Safari the backdrop of
-     one came and went in a single frame */
+     back as it closes. Moved by hand frame by frame, not a view transition (in Safari the backdrop of one came and went
+     in a single frame) and not a fixed animation either:
+     - the way back goes to where the picture is in each frame, and on the page, not the screen: scrolled meanwhile, it
+       goes along instead of landing where the picture was and jumping
+     - the shadow is its own layer (.lb-shade) that fades out on the way back: on the picture itself it stayed to the
+       end and went at once, and Safari cut it off while the picture moved and drew it whole only once it stopped
+     - the whole picture is moved and scaled, and only the part the page shows is let through: a gallery tile shows the
+       middle of it cut square, so the picture grows out of the square instead of squashing
+     - it lies under the veil, the arrow, the petals and the island (site.css .lightbox): they step aside while it is
+       open and come back over it as it goes back into the page */
+  const LB_PAD = 64
   function zoom(el) {
+    const img = $('img', el)
+    if (!img || lbShut) return
     const box = document.createElement('div')
     box.className = 'lightbox'
     box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', '图片')
-    const img = $('img', el)
-    /* the picture in its own shape (site.css .lightbox .art.pic), first as it is on the page (at hand at once), then the
+    /* the picture in its own shape (site.css .lb-pic .art), first as it is on the page (at hand at once), then the
        largest file there is once it has come: a small picture on the page has a 640px copy, which went blurry large */
     const now = img.currentSrc || img.src, full = largest(img)
     const w = img.naturalWidth || +img.getAttribute('width') || 3, h = img.naturalHeight || +img.getAttribute('height') || 2
-    box.innerHTML = `<i class="lightbox__bg" aria-hidden="true"></i><div class="art pic" style="--ar:${(w / h).toFixed(4)}"><img src="${esc(now)}" alt="${esc(img.alt)}"></div>`
-    const art = $('.art', box), bg = $('.lightbox__bg', box)
+    /* the backdrop (it takes the clicks) and the picture are two layers side by side: on its way back the picture is
+       put on the page (fixed → absolute) while the backdrop stays on the screen. Moved into another element instead,
+       Safari decoded the large file again before the next frame and the picture stood still a quarter of a second */
+    box.innerHTML = '<i class="lightbox__bg" aria-hidden="true"></i>'
+    const pic = document.createElement('div')
+    pic.className = 'lb-pic'
+    pic.style.setProperty('--lbw', root.clientWidth + 'px')
+    pic.innerHTML = `<i class="lb-shade" aria-hidden="true"></i><div class="art pic" style="--ar:${(w / h).toFixed(4)}"><img src="${esc(now)}" alt="${esc(img.alt)}"></div>`
+    const shade = $('.lb-shade', pic), art = $('.art', pic), bg = $('.lightbox__bg', box)
     if (full !== now) {
       const hi = new Image()
       hi.src = full
-      const swap = () => { if (box.isConnected && hi.naturalWidth) $('img', art).src = full }
+      const swap = () => { if (pic.isConnected && hi.naturalWidth) $('img', art).src = full }
       hi.decode ? hi.decode().then(swap, () => {}) : hi.addEventListener('load', swap, { once: true })
     }
-    document.body.appendChild(box); root.classList.add('lb-open'); changed()
-    pics(box)
-    const ease = getComputedStyle(root).getPropertyValue('--spring-soft').trim() || 'ease-out'
-    /* the big picture moved and scaled over the small one */
-    const over = () => {
-      const a = el.getBoundingClientRect(), b = art.getBoundingClientRect()
-      return `translate(${(a.left + a.width / 2 - b.left - b.width / 2).toFixed(1)}px, ${(a.top + a.height / 2 - b.top - b.height / 2).toFixed(1)}px) scale(${(a.width / b.width).toFixed(4)})`
+    /* the lane keeps the picture within the page on its way back (site.css .lb-lane); it is in it from the start */
+    const lane = document.createElement('div')
+    lane.className = 'lb-lane'
+    lane.append(pic)
+    document.body.append(box, lane); root.classList.add('lb-open'); changed()
+    pics(pic)
+
+    /* a place is where the whole picture is (c), the part of it that shows (v) and how round its corners are (r), on
+       the screen; sh is the shadow's strength */
+    const cover = getComputedStyle(img).objectFit === 'cover', rPage = parseFloat(getComputedStyle(el).borderRadius) || 0
+    const onPage = () => {
+      const a = el.getBoundingClientRect(), i = img.getBoundingClientRect()
+      const k = cover ? Math.max(i.width / w, i.height / h) : Math.min(i.width / w, i.height / h)
+      const c = { x: i.left + (i.width - w * k) / 2, y: i.top + (i.height - h * k) / 2, w: w * k, h: h * k }
+      const x = Math.max(c.x, a.left), y = Math.max(c.y, a.top)
+      const v = { x, y, w: Math.min(c.x + c.w, a.right) - x, h: Math.min(c.y + c.h, a.bottom) - y }
+      /* the frame's round corners only where the picture reaches them (a tall one shown narrower than the text is not) */
+      return { c, v, r: v.w >= a.width - 1 && v.h >= a.height - 1 ? rPage : 0, sh: 0 }
     }
+    /* where it sits large, untransformed */
+    const measure = () => {
+      const t = pic.style.transform
+      pic.style.transform = 'none'
+      const b = art.getBoundingClientRect()
+      pic.style.transform = t
+      return { x: b.left, y: b.top, w: b.width, h: b.height }
+    }
+    const rBig = parseFloat(getComputedStyle(art).borderRadius) || 0
+    const large = (b) => ({ c: { ...b }, v: { ...b }, r: rBig, sh: 1 })
+    const lerp = (a, b, p) => a + (b - a) * p
+    const mixR = (a, b, p) => ({ x: lerp(a.x, b.x, p), y: lerp(a.y, b.y, p), w: lerp(a.w, b.w, p), h: lerp(a.h, b.h, p) })
+    const mix = (a, b, p) => ({ c: mixR(a.c, b.c, p), v: mixR(a.v, b.v, p), r: lerp(a.r, b.r, p), sh: a.sh })
+    const shift = (s, dx, dy) => ({ ...s, c: { ...s.c, x: s.c.x + dx, y: s.c.y + dy }, v: { ...s.v, x: s.v.x + dx, y: s.v.y + dy } })
+    /* a place drawn with the picture laid out at b (both in the same frame: the screen, or the page) */
+    const put = (s, b) => {
+      const k = s.c.w / b.w
+      pic.style.transform = `translate(${(s.c.x - b.x).toFixed(2)}px, ${(s.c.y - b.y).toFixed(2)}px) scale(${k.toFixed(5)})`
+      const t = Math.max(0, (s.v.y - s.c.y) / k), l = Math.max(0, (s.v.x - s.c.x) / k)
+      const r = Math.max(0, (s.c.x + s.c.w - s.v.x - s.v.w) / k), bt = Math.max(0, (s.c.y + s.c.h - s.v.y - s.v.h) / k)
+      const rad = Math.max(0, s.r / k).toFixed(2) + 'px'
+      art.style.clipPath = t + l + r + bt > .5 ? `inset(${t.toFixed(2)}px ${r.toFixed(2)}px ${bt.toFixed(2)}px ${l.toFixed(2)}px round ${rad})` : ''
+      art.style.borderRadius = rad
+      shade.style.inset = `${(LB_PAD + t).toFixed(2)}px ${(LB_PAD + r).toFixed(2)}px ${(LB_PAD + bt).toFixed(2)}px ${(LB_PAD + l).toFixed(2)}px`
+      shade.style.borderRadius = rad
+      shade.style.opacity = s.sh.toFixed(3)
+    }
+    const still = () => { pic.style.transform = ''; art.style.clipPath = ''; art.style.borderRadius = ''; shade.style.cssText = ''; bg.style.removeProperty('--lbk') }
+
+    /* the way in: from where it is on the page (read again each frame) to the middle, with the soft spring */
+    let cur = null, raf = 0, base = null
     if (!calm) {
       el.style.visibility = 'hidden'
-      art.animate([{ transform: over() }, { transform: 'none' }], { duration: 560, easing: ease })
-      bg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' })
+      base = measure()
+      cur = onPage()
+      put(cur, base); bg.style.setProperty('--lbk', '0')
+      const clock = pace()
+      const step = (t) => {
+        const ms = clock(t), k = Math.min(1, ms / 560)
+        cur = mix(onPage(), large(base), springEase(k)); cur.sh = glideEase(Math.min(1, k * 1.6))
+        put(cur, base)
+        bg.style.setProperty('--lbk', glideEase(Math.min(1, ms / 260)).toFixed(3))
+        if (k < 1) { raf = requestAnimationFrame(step); return }
+        cur = null; raf = 0; still()
+      }
+      raf = requestAnimationFrame(step)
     }
+
     let shut = false
-    const close = () => {
+    const close = (instant = false) => {
       if (shut) return
       shut = true
+      lbShut = null
+      cancelAnimationFrame(raf)
       removeEventListener('keydown', key)
       root.classList.remove('lb-open'); changed()
-      const done = () => { box.remove(); el.style.visibility = '' }
-      if (calm) { done(); return }
+      const done = () => { box.remove(); lane.remove(); el.style.visibility = '' }
+      if (calm || instant) { done(); return }
       box.style.pointerEvents = 'none'
-      bg.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: 'ease-out', fill: 'forwards' })
-      art.animate([{ transform: 'none' }, { transform: over() }], { duration: 480, easing: ease, fill: 'forwards' }).finished.then(done, done)
+      /* from where it is now (still on its way in, or large), taken off the screen onto the page */
+      const b = measure(), from = cur || large(b), lk = parseFloat(bg.style.getPropertyValue('--lbk')), bg0 = isNaN(lk) ? 1 : lk
+      const sx = scrollX, sy = scrollY, bd = { x: b.x + sx, y: b.y + sy, w: b.w, h: b.h }, s0 = shift(from, sx, sy)
+      art.style.width = b.w + 'px'; art.style.height = b.h + 'px'
+      lane.style.height = root.scrollHeight + 'px'
+      pic.style.left = bd.x - LB_PAD + 'px'; pic.style.top = bd.y - LB_PAD + 'px'
+      pic.classList.add('lb-back')
+      put(s0, bd)
+      /* back into its place, or (scrolled out of sight meanwhile) fading where it is */
+      const home = onScreen(el.getBoundingClientRect())
+      const clock = pace(), D = home ? 520 : 300
+      const step = (t) => {
+        const ms = clock(t), k = Math.min(1, ms / D), p = glideEase(k)
+        /* the backdrop goes evenly, along with the picture: with the picture's ease-out half of its blur went in the
+           first frame or two, and the page came back sharp at once */
+        const q = Math.min(1, ms / 380)
+        bg.style.setProperty('--lbk', (bg0 * (1 - q * (2 - q))).toFixed(3))
+        let s
+        if (home) {
+          s = mix(s0, shift(onPage(), scrollX, scrollY), p)
+          /* the shadow is gone well before it arrives */
+          s.sh = s0.sh * (1 - glideEase(Math.min(1, k / .55)))
+        } else {
+          const z = 1 - .05 * p, c = s0.c, v = s0.v
+          const at = (q) => ({ x: c.x + c.w / 2 + (q.x - c.x - c.w / 2) * z, y: c.y + c.h / 2 + (q.y - c.y - c.h / 2) * z, w: q.w * z, h: q.h * z })
+          s = { c: at(c), v: at(v), r: s0.r * z, sh: s0.sh * (1 - p) }
+          pic.style.opacity = (1 - p).toFixed(3)
+        }
+        put(s, bd)
+        if (k < 1) { raf = requestAnimationFrame(step); return }
+        /* arrived: the page's own picture shows under it, and the copy fades off it (the larger file it may show, and
+           the frame round the picture where it is narrower than the text, go over softly) */
+        el.style.visibility = ''
+        box.remove()
+        if (!home) { lane.remove(); return }
+        pic.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: 'ease-out', fill: 'forwards' }).finished.then(() => lane.remove(), () => lane.remove())
+      }
+      raf = requestAnimationFrame(step)
     }
+    lbShut = close
     const key = (e) => { if (e.key === 'Escape') close() }
-    box.addEventListener('click', close); addEventListener('keydown', key)
+    box.addEventListener('click', () => close()); addEventListener('keydown', key)
   }
 
   function initSearch() {
@@ -782,8 +959,6 @@
     clearTimeout(noteT)
     island.classList.remove('is-bad')
     if (!back || !noting()) return
-    /* over a picture opened large the island stays above it while it fades away, instead of dropping under it at once */
-    if (root.classList.contains('lb-open')) { island.classList.add('lift'); setTimeout(() => island.classList.remove('lift'), 420) }
     face(restFace())
   }
   function say(words, bad = false) {

@@ -91,7 +91,16 @@
   const later = (fn, ms) => { const id = setTimeout(fn, ms); cleanups.push(() => clearTimeout(id)); return id }
   const listen = (t, ev, fn, o) => { t.addEventListener(ev, fn, o); cleanups.push(() => t.removeEventListener(ev, fn, o)) }
   const sgHTML = (name, opts, val) => `<div class="sg" data-sg="${name}" role="group"><span class="sg__pill" aria-hidden="true"></span>${opts.map(([v, l, ic, aria]) => `<button type="button" data-v="${esc(v)}" aria-pressed="${v === val}"${aria ? ` aria-label="${aria}"` : ''}>${ic ? icon(ic) : ''}${l}</button>`).join('')}</div>`
-  const sgPill = (sg) => { const on = $('[aria-pressed="true"]', sg); if (!on || !on.offsetWidth) return; sg.style.setProperty('--px', on.offsetLeft + 'px'); sg.style.setProperty('--pw', on.offsetWidth + 'px') }
+  /* the first time a pill is placed (its control just drawn with the page) it is simply there under its button: from
+     nothing it grew out of the left edge for 0.7 s, still moving after the rest of the page had come in */
+  const sgPill = (sg) => {
+    const on = $('[aria-pressed="true"]', sg)
+    if (!on || !on.offsetWidth) return
+    const pill = $('.sg__pill', sg), first = pill && !sg.style.getPropertyValue('--pw')
+    if (first) pill.style.transition = 'none'
+    sg.style.setProperty('--px', on.offsetLeft + 'px'); sg.style.setProperty('--pw', on.offsetWidth + 'px')
+    if (first) { void pill.offsetWidth; pill.style.transition = '' }
+  }
   const sw = (name, on, label) => `<button class="sw-t" type="button" role="switch" data-name="${name}" aria-checked="${!!on}" aria-label="${label}"></button>`
   const step = (name, v, min = 1, max = 12) => `<div class="step" data-step="${name}" data-min="${min}" data-max="${max}"><button type="button" data-d="-1" aria-label="减少">${icon('minus')}</button><b>${v}</b><button type="button" data-d="1" aria-label="增加">${icon('plus')}</button></div>`
   const pick = (el, name, v) => el.dispatchEvent(new CustomEvent('pick', { bubbles: true, detail: { name, v } }))
@@ -500,7 +509,9 @@
     leaving = null
     lastHash = location.hash
     if (drawerOpen()) drawer(false)
+    const wasNarrow = body.classList.contains('narrow')
     body.classList.toggle('narrow', r.name === 'edit' || r.name === 'home')
+    if (wasNarrow !== body.classList.contains('narrow')) railAt = document.timeline.currentTime
     setRail(r.name === 'edit' ? 'posts' : r.name)
     const load = PAGES[r.name](r).catch((e) => { fail(e); return () => { av.innerHTML = `<div class="a-head"><h1>${esc(e.message)}</h1></div>` } })
     let ready = false
@@ -525,6 +536,7 @@
     veil(true)
     $$('.sg', av).forEach(sgPill)
     reveal(av); magnets(av)
+    if (r.name === 'edit') sideIn()
     if (avGone) {
       avGone = null
       av.classList.remove('av-leave')
@@ -536,6 +548,21 @@
     }
   }
   let leaving = null, lastHash = location.hash
+  /* the editor's side panel comes in with the rail and the writing column. Opened from a page with the wide rail, the
+     rail narrows and the column slides left by the rail's own transition, begun at the click; the panel glides in from
+     the right as the editor shows, on the same curve, in the time the rail has left, so the three stop on the same
+     frame. Its pane used to rise out of a blur in 0.32 s on its own and stand still while the rest went on for another
+     0.2 s. (On the rail's own clock from the click the panel would move a pixel: the spring has done nearly all its way
+     by the time the editor is drawn.) Opened from a page with the narrow rail nothing slides, and it just comes in with
+     the page */
+  let railAt = -1e9
+  function sideIn() {
+    const s = $('.e:not(.closed) .e-side__in', av), now = document.timeline.currentTime
+    if (!s || calm || narrow() || now === null) return
+    const left = railAt + (parseFloat(css('--t-soft')) || 700) - now
+    if (left < 240) return
+    s.animate([{ translate: '24px 0' }, { translate: '0 0' }], { duration: left, easing: css('--spring-soft') })
+  }
   addEventListener('hashchange', () => render(false))
   addEventListener('resize', () => { $$('.sg').forEach(sgPill); setRail(parse().name === 'edit' ? 'posts' : parse().name) })
 
@@ -1253,7 +1280,7 @@
         </div>
         <aside class="e-side" aria-label="文章设置"><div class="e-side__in">
           ${sgHTML('pane', [['set', '设置'], ['seo', 'SEO'], ['toc', '目录'], ['his', '历史']], 'set')}
-          <div class="tabpane on fs" data-pane="set">
+          <div class="tabpane on fs still" data-pane="set">
             <div class="f"><label for="f-slug">链接名</label><div class="pre"><span>/post/</span><input class="fld" id="f-slug" value="${esc(p.slug)}" spellcheck="false"></div><small class="f-err" id="slug-err" hidden></small></div>
             <div class="f"><label for="f-exc">摘要 <small data-count="f-exc" data-max="120"></small></label><textarea class="fld" id="f-exc" rows="3" placeholder="${esc(p.auto_excerpt)}">${esc(p.excerpt)}</textarea></div>
             <div class="f"><label for="f-time">发布时间</label><input class="fld" id="f-time" type="datetime-local" value="${esc(p.published_at)}"></div>
@@ -1400,7 +1427,7 @@
       const my = ++paneSeq, cur = $('.tabpane.on', ed)
       if (cur && !calm) await cur.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-8px)' }], { duration: 160, easing: css('--ease-fade'), fill: 'forwards' }).finished.catch(() => {})
       if (my !== paneSeq) return
-      $$('.tabpane', ed).forEach((x) => { x.getAnimations().forEach((a) => { if (!(a instanceof CSSAnimation)) a.cancel() }); x.classList.toggle('on', x.dataset.pane === v) })
+      $$('.tabpane', ed).forEach((x) => { x.getAnimations().forEach((a) => { if (!(a instanceof CSSAnimation)) a.cancel() }); x.classList.remove('still'); x.classList.toggle('on', x.dataset.pane === v) })
       $$('.tabpane.on .sg', ed).forEach(sgPill)
       if (v === 'toc') outline()
     }
@@ -2881,6 +2908,30 @@
     if (c.mode === 'off') return '已关闭'
     return `${(SFX_MODE.find((x) => x[0] === c.mode) || [])[1]} · ${(SFX_STYLE.find((x) => x[0] === c.style) || [])[1]}`
   }
+  /* the blurred fade at the top of the screen on every page of the site (site.css data-veil-*) */
+  const VEIL_H = [['s', '低'], ['m', '中'], ['l', '高']]
+  const VEIL_B = [['0', '无'], ['s', '轻'], ['m', '中'], ['l', '强']]
+  const VEIL_T = [['0', '无'], ['s', '淡'], ['m', '中'], ['l', '浓']]
+  const veilOf = (th) => ({ on: true, h: 'm', blur: 'm', tint: 'm', ...(th.veil || {}) })
+  const veilSum = (th) => {
+    const v = veilOf(th), lb = (list, k) => (list.find((x) => x[0] === k) || [])[1]
+    return v.on === false ? '已关闭' : `高度${lb(VEIL_H, v.h)} · 模糊${lb(VEIL_B, v.blur)} · 浓度${lb(VEIL_T, v.tint)}`
+  }
+  function veilAccHTML(th) {
+    const v = veilOf(th)
+    return `
+      <div class="row2"><span>遮罩</span>${sw('veil-on', v.on !== false, '顶部遮罩')}</div>
+      <div class="cur-opts" id="veil-body"${v.on === false ? ' hidden' : ''}>
+        <div class="row2"><span>高度</span>${sgHTML('veil-h', VEIL_H, v.h)}</div>
+        <div class="row2"><span>模糊</span>${sgHTML('veil-blur', VEIL_B, v.blur)}</div>
+        <div class="row2"><span>浓度</span>${sgHTML('veil-tint', VEIL_T, v.tint)}</div>
+        <div class="sfx-stage veil-demo" id="veil-demo" data-veil-h="${v.h}" data-veil-b="${v.blur}" data-veil-t="${v.tint}" aria-hidden="true">
+          <div class="veil-demo__page">${SFX_DEMO.slice(0, 6).map(([k, w1, w2]) => `<div class="sfx-demo__c sfx-demo__c--${k}"><i></i><span><b style="width:${w1}%"></b><b style="width:${w2}%"></b></span></div>`).join('')}</div>
+          <div class="veil"><i></i><i></i><i></i><i></i><i></i><i></i><b></b></div>
+          <span class="veil-demo__isle"></span>
+        </div>
+      </div>`
+  }
   const SFX_DEMO = [['p', 72, 48], ['a', 56, 80], ['p', 84, 36], ['b', 64, 58], ['p', 70, 44], ['a', 50, 76], ['p', 80, 40], ['b', 60, 66], ['p', 74, 52], ['a', 58, 70]]
   function sfxAccHTML(th) {
     const c = sfxOf(th)
@@ -2949,6 +3000,7 @@
             <div class="row2"><span>正文字体</span>${sgHTML('font', [['sans', '黑体'], ['kai', '楷体']], th.font)}</div>
             <div class="row2"><span>动效强度</span>${sgHTML('motion', [['full', '标准'], ['lite', '轻'], ['off', '关']], th.motion)}</div>`)}
           ${acc('sfx', 'scroll', '滚动动效', sfxSum(th), sfxAccHTML(th))}
+          ${acc('veil', 'layout', '顶部遮罩', veilSum(th), veilAccHTML(th))}
           ${acc('fx', 'spark', '全站特效', fxSum, `
             <div class="row2"><span>点击飘心</span>${sw('fx-hearts', th.fx.hearts, '点击飘心')}</div>
             <div class="row2"><span>落樱</span>${sw('fx-petals', th.fx.petals, '落樱')}</div>`)}
@@ -2963,7 +3015,15 @@
     cur.theme.cursor = cursorOf(cur.theme)
     cur.theme.boot = bootOf(cur.theme)
     cur.theme.scroll = sfxOf(cur.theme)
-    const curAcc = $('[data-acc="cursor"]', av), bootAcc = $('[data-acc="boot"]', av), sfxAcc = $('[data-acc="sfx"]', av)
+    cur.theme.veil = veilOf(cur.theme)
+    const curAcc = $('[data-acc="cursor"]', av), bootAcc = $('[data-acc="boot"]', av), sfxAcc = $('[data-acc="sfx"]', av), veilAcc = $('[data-acc="veil"]', av)
+    const syncVeilUI = () => {
+      const v = cur.theme.veil, d = $('#veil-demo', veilAcc)
+      $('#veil-body', veilAcc).hidden = v.on === false
+      const sm = $(':scope > button small', veilAcc); if (sm) sm.textContent = veilSum(cur.theme)
+      if (d) { d.dataset.veilH = v.h; d.dataset.veilB = v.blur; d.dataset.veilT = v.tint }
+      requestAnimationFrame(() => $$('.sg', veilAcc).forEach(sgPill))
+    }
     /* the little box scrolls itself once from the top to the middle, so the change shows without touching it */
     let sfxT = 0
     cleanups.push(() => clearTimeout(sfxT))
@@ -3052,7 +3112,7 @@
       requestAnimationFrame(() => $$('.sg', curAcc).forEach(sgPill))
       syncCur()
     }
-    const bar = saveBar(async () => { const r = await api('PUT', '/pages', { ...cur, theme: cur.theme }); Object.assign(cur, r); cur.theme.cursor = cursorOf(cur.theme); cur.theme.boot = bootOf(cur.theme); cur.theme.scroll = sfxOf(cur.theme) }, () => { applyBrand(pg.theme.primary); render(true) })
+    const bar = saveBar(async () => { const r = await api('PUT', '/pages', { ...cur, theme: cur.theme }); Object.assign(cur, r); cur.theme.cursor = cursorOf(cur.theme); cur.theme.boot = bootOf(cur.theme); cur.theme.scroll = sfxOf(cur.theme); cur.theme.veil = veilOf(cur.theme) }, () => { applyBrand(pg.theme.primary); render(true) })
     listen(av, 'input', (e) => {
       if (e.target.id === 'boot-text') {
         cur.theme.boot.text = e.target.value.slice(0, 24)
@@ -3098,6 +3158,10 @@
       if (name.startsWith('boot-')) {
         cur.theme.boot[name.slice(5)] = v
         syncBootUI()
+      }
+      if (name.startsWith('veil-')) {
+        cur.theme.veil = { ...cur.theme.veil, [name.slice(5)]: v }
+        syncVeilUI()
       }
       if (name.startsWith('sfx-')) {
         cur.theme.scroll = { ...cur.theme.scroll, [name.slice(4)]: v }
