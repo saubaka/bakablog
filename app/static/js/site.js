@@ -673,6 +673,16 @@
     })
   }
 
+  /* the largest file a picture has (the last width in its srcset), else the one it shows */
+  function largest(im) {
+    let best = '', bw = 0
+    for (const part of (im.getAttribute('srcset') || '').split(',')) {
+      const [u, d] = part.trim().split(/\s+/)
+      const n = parseInt(d, 10)
+      if (u && n > bw) { bw = n; best = u }
+    }
+    return best ? new URL(best, location.href).href : (im.currentSrc || im.src)
+  }
   /* a picture opened large: the backdrop fades in and the picture grows from its place in the text to the middle, and
      back as it closes; the island steps aside meanwhile. Moved by hand, not a view transition: in Safari the backdrop of
      one came and went in a single frame */
@@ -681,8 +691,18 @@
     box.className = 'lightbox'
     box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', '图片')
     const img = $('img', el)
-    box.innerHTML = `<i class="lightbox__bg" aria-hidden="true"></i><div class="art pic"><img src="${img.currentSrc || img.src}" alt="${esc(img.alt)}"></div>`
+    /* the picture in its own shape (site.css .lightbox .art.pic), first as it is on the page (at hand at once), then the
+       largest file there is once it has come: a small picture on the page has a 640px copy, which went blurry large */
+    const now = img.currentSrc || img.src, full = largest(img)
+    const w = img.naturalWidth || +img.getAttribute('width') || 3, h = img.naturalHeight || +img.getAttribute('height') || 2
+    box.innerHTML = `<i class="lightbox__bg" aria-hidden="true"></i><div class="art pic" style="--ar:${(w / h).toFixed(4)}"><img src="${esc(now)}" alt="${esc(img.alt)}"></div>`
     const art = $('.art', box), bg = $('.lightbox__bg', box)
+    if (full !== now) {
+      const hi = new Image()
+      hi.src = full
+      const swap = () => { if (box.isConnected && hi.naturalWidth) $('img', art).src = full }
+      hi.decode ? hi.decode().then(swap, () => {}) : hi.addEventListener('load', swap, { once: true })
+    }
     document.body.appendChild(box); root.classList.add('lb-open'); changed()
     pics(box)
     const ease = getComputedStyle(root).getPropertyValue('--spring-soft').trim() || 'ease-out'

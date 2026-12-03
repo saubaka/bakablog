@@ -713,7 +713,10 @@
   .js .back.out { animation: back-out .24s var(--ease-in) forwards; pointer-events: none; }
   .hero__img img { width: 100%; height: 100%; object-fit: cover; }
   .lightbox .art img { object-fit: contain; background: var(--surface-2); }
-  .lightbox .art.pic { aspect-ratio: auto; max-height: 86vh; }
+  /* the box takes the picture's own shape (--ar, from site.js zoom) and the largest size that fits the screen: at most
+     1100px wide and 86% of the screen high. It used to be as wide as it could and only capped in height, so a picture
+     taller than that at full width (square ones, ones standing up, many crops) was cut off at the bottom */
+  .lightbox .art.pic { width: min(1100px, 100%, calc(86vh * var(--ar, 1.5))); aspect-ratio: var(--ar, 1.5); }
   .fig .art.pic { aspect-ratio: auto; background: var(--surface-2); }
   .fig .art.pic img { height: auto; max-height: 70vh; object-fit: contain; }
   /* a crop of a linked picture: the box has the crop's shape and the whole picture is placed inside it (render._framed) */
