@@ -70,6 +70,17 @@ class H(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(data)
             return
+        # FAIL_FETCH=<part of a path>: the site's own page changes to such a path get a 502 that is not a page of the site
+        # (as from Cloudflare with the server down), to see how a page that does not open looks
+        fail = os.environ.get('FAIL_FETCH')
+        if fail and fail in self.path and self.headers.get('X-Requested-With'):
+            data = b'<html><body>Bad gateway</body></html>'
+            self.send_response(502)
+            self.send_header('Content-Type', 'text/html; charset=utf-8')
+            self.send_header('Content-Length', str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
         # OLD_DIR=<folder with another site.css / site.js> serves those instead, to compare a change with what was before
         old = os.environ.get('OLD_DIR')
         name = self.path.split('?')[0].rsplit('/', 1)[-1]

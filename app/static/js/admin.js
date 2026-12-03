@@ -212,6 +212,13 @@
   /* on the document: a load never goes on from the document to the window */
   document.addEventListener('load', (e) => { if (e.target.classList && e.target.classList.contains('lz')) lzOk(e.target) }, true)
   document.addEventListener('error', (e) => { if (e.target.classList && e.target.classList.contains('lz')) lzOk(e.target) }, true)
+  /* the connection came back: the pictures that could not come (.lze) are asked for again under the same address */
+  addEventListener('online', () => $$('.lze > img.lz').forEach((im) => {
+    lzWait(im)
+    const set = im.getAttribute('srcset')
+    if (set) im.setAttribute('srcset', set)
+    im.setAttribute('src', im.getAttribute('src'))
+  }))
   new MutationObserver((rs) => {
     for (const r of rs) {
       /* a picture given a new address in place (a new share image, say): the old one stays under the blue until it comes */

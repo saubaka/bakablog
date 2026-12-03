@@ -18,8 +18,40 @@
   const TILT = [-4, 3, -2, 5, -3, 2, -5, 4]
   const STAR = '<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6L3.4 9.3l6-.7z"/>'
   const CHECK = '<path d="M5 12.5l4.5 4.5L19 7.5"/>'
+  const CROSS = '<path d="M7 7l10 10M17 7L7 17"/>'
   const view = $('#view')
   const preview = view.dataset.preview === '1'
+
+  /* ---- a word in a capsule (.toasts): something did not work, or the connection went and came back --------------
+     One at a time, a newer one taking the place of the one showing; the same words again within a few seconds are
+     not shown twice. Short words only. Not inside the admin's preview of the home page */
+  let shown = null, lastWords = '', lastAt = 0
+  const unsay = (t) => {
+    if (t.classList.contains('out')) return
+    if (shown === t) shown = null
+    t.classList.add('out')
+    t.addEventListener('animationend', () => t.remove(), { once: true })
+    setTimeout(() => t.remove(), 800)
+  }
+  function say(words, bad = false) {
+    const box = $('.toasts')
+    if (preview || !box) return
+    const now = Date.now()
+    if (words === lastWords && now - lastAt < 4000) return
+    lastWords = words; lastAt = now
+    if (shown) unsay(shown)
+    const t = document.createElement('div')
+    t.className = 'toast' + (bad ? ' toast--bad' : '')
+    t.setAttribute('role', bad ? 'alert' : 'status')
+    t.innerHTML = `<span class="ok"><svg class="i" viewBox="0 0 24 24">${bad ? CROSS : CHECK}</svg></span>${esc(words)}`
+    box.appendChild(t)
+    shown = t
+    setTimeout(() => unsay(t), bad ? 3200 : 2200)
+  }
+  /* the connection: said once as it goes, once as it comes back; then the pictures that could not come while it was
+     gone are asked for again (see "pictures") */
+  addEventListener('offline', () => say('网络断开了', true))
+  addEventListener('online', () => { say('网络恢复了'); retryPics() })
 
   /* ---- page-scoped timers and listeners ------------------------------------------------------------------------- */
   let cleanups = []
@@ -176,6 +208,14 @@
     box.classList.add(k)
     setTimeout(() => box.classList.remove(k), k === 'lzq' ? 340 : 1000)
   }
+  const watchPic = (im) => {
+    const box = im.parentElement
+    box.classList.remove('lze')
+    box.classList.add('lzw')
+    waiting.set(box, performance.now())
+    im.addEventListener('load', () => came(im), { once: true })
+    im.addEventListener('error', () => came(im), { once: true })
+  }
   function pics(scope) {
     let more = false
     $$('.art > img', scope).forEach((im) => {
@@ -183,13 +223,22 @@
       im.classList.add('lz')
       const box = im.parentElement
       if (im.complete) { if (im.naturalWidth) holdPic(im); else box.classList.add('lze'); return }
-      box.classList.add('lzw')
-      waiting.set(box, performance.now())
-      im.addEventListener('load', () => came(im), { once: true })
-      im.addEventListener('error', () => came(im), { once: true })
+      watchPic(im)
       more = true
     })
     if (more) askFrame()
+  }
+  /* the connection came back: every picture that could not come (.lze) is asked for again, under the same address
+     (setting it again starts a new request; a new address would only put a second copy in the cache) */
+  function retryPics() {
+    const broken = $$('.lze > img.lz')
+    broken.forEach((im) => {
+      watchPic(im)
+      const set = im.getAttribute('srcset')
+      if (set) im.setAttribute('srcset', set)
+      im.setAttribute('src', im.getAttribute('src'))
+    })
+    if (broken.length) askFrame()
   }
   onFrame(() => {
     if (!waiting.size && !ready.size) return
@@ -251,11 +300,13 @@
   /* the next page starts loading when the pointer rests on a link, so it is usually there by the time the old page has
      faded out */
   const early = new Map()
+  /* a page asked for: its address after any redirect, whether the server answered well, and its HTML */
+  const fetchPage = (url) => fetch(url, { headers: { 'X-Requested-With': 'fetch' } }).then(async (r) => ({ url: r.url, ok: r.ok, html: await r.text() }))
   const getPage = (url) => {
     const hit = early.get(url)
     early.delete(url)
     if (hit && Date.now() - hit.at < 15000) return hit.p
-    return fetch(url, { headers: { 'X-Requested-With': 'fetch' } }).then(async (r) => ({ url: r.url, html: await r.text() }))
+    return fetchPage(url)
   }
   const SKIP = /^\/(admin|media|og|static|sitemap\.xml|robots\.txt|api)(\/|$)/
   function intercept(a, e) {
@@ -271,6 +322,8 @@
   const newKey = () => 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
   if (!keyOf()) history.replaceState({ ...(history.state || {}), k: newKey() }, '')
   let curKey = keyOf()
+  /* the address of the page on screen (going back, the address bar already shows the next one) */
+  let shownAt = location.href
   const scrolls = new Map()
   /* posts added with "load more" are kept per entry too, and put back before the scroll is restored */
   const extras = new Map()
@@ -291,9 +344,10 @@
     drop(flying); flying = null
     const page = getPage(url)
     let gone = Promise.resolve()
+    /* the picture that flies: the card's, into its post; or the post's own, leaving it for a page with its card */
+    const src = calm ? null : art || (from && !toPost ? $('.post__head .cover-hero', view) : null)
     if (!calm) {
-      /* the picture that flies: the card's, into its post; or the post's own, leaving it for a page with its card */
-      flying = lift(art || (from && !toPost ? $('.post__head .cover-hero', view) : null))
+      flying = lift(src)
       $('.back', view)?.classList.add('out')
       view.classList.add('v-leave')
       gone = new Promise((r) => {
@@ -301,12 +355,30 @@
         view.addEventListener('animationend', function end(e) { if (e.target === view) { clearTimeout(t); view.removeEventListener('animationend', end); r() } })
       })
     }
-    let res
-    try { res = await page } catch (e) { location.href = url; return }
+    /* no answer within 15 s counts as none */
+    let res = null
+    try { res = await Promise.race([page, wait(15000).then(() => null)]) } catch (e) { res = null }
     if (seq !== navSeq) return
-    const doc = new DOMParser().parseFromString(res.html, 'text/html')
-    const next = doc.querySelector('#view')
-    if (!next) { location.href = url; return }
+    const doc = res && new DOMParser().parseFromString(res.html, 'text/html')
+    const next = doc && doc.querySelector('#view')
+    if (!next) {
+      /* an answer that is not one of the site's pages: open it as it is */
+      if (res && res.ok) { location.href = url; return }
+      /* nothing came (the network, or the server down behind Cloudflare): stay on this page, which comes back as it
+         was, and say so. Going back, the address bar already shows the other page: it shows this one again */
+      await gone
+      if (seq !== navSeq) return
+      drop(flying); flying = null
+      if (src) src.style.visibility = ''
+      $('.back', view)?.classList.remove('out')
+      if (view.classList.contains('v-leave')) {
+        view.classList.remove('v-leave')
+        view.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.22, 1, .36, 1)' })
+      }
+      if (!push) history.pushState({ k: curKey, inSite: true }, '', shownAt)
+      say('页面没打开', true)
+      return
+    }
     await gone
     if (seq !== navSeq) return
     closeSearch(true)
@@ -319,6 +391,7 @@
     scrolls.set(leaving, leftAt)
     root.classList.remove('lb-open')
     if (push) { curKey = newKey(); history.pushState({ k: curKey, inSite: true }, '', res.url); scrollTo(0, 0) } else { curKey = keyOf(); if (view.dataset.page === 'blog') { putBack(); layoutPref() } scrollTo(0, scrolls.get(curKey) || 0) }
+    shownAt = location.href
     /* where it lands: the post's picture, or the card of the post just left (only a card in sight, see land) */
     let spot = null
     if (flying) spot = view.dataset.page === 'post' ? (art ? $('.post__head .cover-hero', view) : null) : (from ? $(`[data-post="${CSS.escape(from)}"] [data-art]`, view) : null)
@@ -344,7 +417,7 @@
     const a = e.target.closest && e.target.closest('a[href]')
     if (!a || preview || a.target || a.hasAttribute('download') || a.origin !== location.origin || SKIP.test(a.pathname)) return
     if ((a.pathname === location.pathname && a.search === location.search) || early.has(a.href)) return
-    const p = fetch(a.href, { headers: { 'X-Requested-With': 'fetch' } }).then(async (r) => ({ url: r.url, html: await r.text() }))
+    const p = fetchPage(a.href)
     p.catch(() => early.delete(a.href))
     early.set(a.href, { p, at: Date.now() })
     if (early.size > 12) early.delete(early.keys().next().value)
@@ -518,8 +591,27 @@
       b.classList.add('loading'); b.style.width = b.offsetHeight + 'px'
       const offset = Number(more.dataset.offset || 0), years = $$('.year', list), after = years.length ? years[years.length - 1].dataset.year : ''
       const sk = [0, 1, 2].map((i) => `<div class="skel-card" aria-hidden="true" style="--d:${i * 90}ms"><div><div class="skel t"></div><div class="skel p"></div><div class="skel m"></div></div><div class="skel a"></div></div>`).join('')
-      const [res] = await Promise.all([fetch(`/blog/more?offset=${offset}&after=${encodeURIComponent(after)}`), wait(calm ? 0 : 260).then(() => { list.insertAdjacentHTML('beforeend', sk); $$('.skel-card', list).forEach(inStep) })])
-      const html = await res.text()
+      /* nothing back (the network, an error page, no answer in 15 s): the stand-ins go, the button comes back and can
+         be pressed again. It used to keep turning for good, or put the error page into the list as if it were posts */
+      let failed = false
+      const req = Promise.race([
+        fetch(`/blog/more?offset=${offset}&after=${encodeURIComponent(after)}`).then((r) => r.ok ? r.text().then((html) => ({ html, more: r.headers.get('X-More') === '1' })) : null),
+        wait(15000).then(() => null),
+      ]).catch(() => null).then((got) => { if (!got) failed = true; return got })
+      await wait(calm ? 0 : 260)
+      if (!failed) { list.insertAdjacentHTML('beforeend', sk); $$('.skel-card', list).forEach(inStep) }
+      const got = await req
+      if (!got) {
+        const gone = $$('.skel-card', list)
+        gone.forEach((s) => s.classList.add('out'))
+        later(() => gone.forEach((s) => s.remove()), calm ? 0 : 200)
+        b.removeAttribute('aria-busy')
+        b.classList.remove('loading'); b.classList.add('settle'); b.style.width = w + 'px'
+        later(() => { b.style.width = ''; b.disabled = false; b.classList.remove('settle') }, calm ? 0 : 520)
+        say('没加载出来', true)
+        return
+      }
+      const html = got.html
       await wait(calm ? 0 : 520)
       const sks = $$('.skel-card', list)
       sks.forEach((s) => s.classList.add('out'))
@@ -529,7 +621,7 @@
       sks.forEach((s, i) => { if (nodes[i]) s.replaceWith(nodes[i]); else s.remove() })
       nodes.slice(sks.length).forEach((n) => list.appendChild(n))
       more.dataset.offset = offset + nodes.filter((n) => n.classList.contains('card')).length
-      const hasMore = res.headers.get('X-More') === '1', kept = extras.get(key)
+      const hasMore = got.more, kept = extras.get(key)
       extras.set(key, { html: (kept ? kept.html : '') + html, offset: more.dataset.offset, done: !hasMore })
       pics(list); reveal(list); pointerFx(list)
       b.removeAttribute('aria-busy')
@@ -595,7 +687,10 @@
       if (c) {
         const text = $('code', c.parentNode).textContent
         const viaApi = navigator.clipboard ? Promise.race([navigator.clipboard.writeText(text).then(() => true), wait(800).then(() => false)]).catch(() => false) : Promise.resolve(false)
-        if (!(await viaApi)) { const t = document.createElement('textarea'); t.value = text; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select(); try { document.execCommand('copy') } catch (err) { /* nothing more to try */ } t.remove() }
+        let copied = await viaApi
+        if (!copied) { const t = document.createElement('textarea'); t.value = text; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select(); try { copied = document.execCommand('copy') } catch (err) { copied = false } t.remove() }
+        /* neither way worked: the button does not claim it did */
+        if (!copied) { say('没复制上', true); return }
         c.classList.add('done'); $('.cp', c).setAttribute('hidden', ''); $('.chk', c).removeAttribute('hidden'); $('span', c).textContent = '已复制'
         setTimeout(() => { c.classList.remove('done'); $('.cp', c).removeAttribute('hidden'); $('.chk', c).setAttribute('hidden', ''); $('span', c).textContent = '复制' }, 1800)
       }
@@ -695,9 +790,12 @@
   /* search inside the island */
   const sform = $('.sbox'), input = $('input', sform), res = $('.sres')
   let active = -1, hits = [], typer = 0, seq = 0, timer = 0
+  /* a search that could not reach the site is said once while the search stays open, not at every key */
+  let warned = false
   function openSearch() {
     if (!faces.search || island.dataset.face === 'search') return
     setFace('search')
+    warned = false
     setTimeout(() => input.focus({ preventScroll: true }), 80)
     typeLoop()
   }
@@ -729,9 +827,14 @@
     if (!q) { draw(q, []); return }
     try {
       const r = await fetch('/api/search?q=' + encodeURIComponent(q))
+      if (!r.ok) throw new Error(r.status)
       const data = await r.json()
+      warned = false
       if (my === seq) draw(q, data.items || [])
-    } catch (e) { /* offline: keep what is there */ }
+    } catch (e) {
+      /* offline or an error: what is there stays */
+      if (my === seq && !warned) { warned = true; say('搜索没连上', true) }
+    }
   }
   function draw(q, items) {
     const before = new Map($$('.hit', res).map((el) => [el.dataset.id, el.getBoundingClientRect()]))
@@ -946,13 +1049,7 @@
     all.forEach((r, i) => setTimeout(() => fall(r.el, true), 120 + i * 40))
   }
 
-  window.BB = { toast: (text) => {
-    const t = document.createElement('div')
-    t.className = 'toast'; t.setAttribute('role', 'status')
-    t.innerHTML = `<span class="ok"><svg class="i" viewBox="0 0 24 24">${CHECK}</svg></span>${esc(text)}`
-    $('.toasts').appendChild(t)
-    setTimeout(() => { t.classList.add('out'); t.addEventListener('animationend', () => t.remove(), { once: true }) }, 2200)
-  } }
+  window.BB = { toast: (text, bad) => say(text, bad) }
 
   /* ---- live preview inside the admin home editor -------------------------------------------------------------------- */
   if (preview) {
