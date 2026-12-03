@@ -24,7 +24,8 @@ DEFAULTS = {
         ],
     },
     'pages': {
-        'blog': {'title': '博客', 'per_page': 8, 'view': 'list', 'years': True},
+        # the blog shows cards in a grid unless chosen otherwise (the user's choice, 2026-12-03)
+        'blog': {'title': '博客', 'per_page': 8, 'view': 'grid', 'years': True},
         'search': {'suggest': ['汽水', '弹性', '日落', 'SQLite'], 'kao': '(・・?)'},
         'lost': {'kao': '(｡•́︿•̀｡)', 'text': '这一页走丢了'},
         'nav': [{'key': 'home', 'on': True}, {'key': 'blog', 'on': True}, {'key': 'search', 'on': True}],

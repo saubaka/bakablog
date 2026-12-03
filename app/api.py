@@ -438,7 +438,7 @@ def clean_pages(p: dict) -> dict:
     out = {
         'blog': {'title': str(b.get('title', cur['blog']['title'])).strip()[:20] or '博客',
                  'per_page': max(4, min(30, int(b.get('per_page') or cur['blog']['per_page']))),
-                 'view': b.get('view') if b.get('view') in ('list', 'grid') else 'list',
+                 'view': b.get('view') if b.get('view') in ('list', 'grid') else cur['blog']['view'],
                  'years': bool(b.get('years', True))},
         'search': {'suggest': [str(x).strip()[:12] for x in (s.get('suggest') or []) if str(x).strip()][:8],
                    'kao': str(s.get('kao', '')).strip()[:20] or '(・・?)'},

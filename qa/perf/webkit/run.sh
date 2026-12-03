@@ -16,14 +16,16 @@ OUT=$1; SECS=$2; STEPS=$3; UP=${4:-http://127.0.0.1:5410}
 WK=$(ls -d "$HOME"/Library/Caches/ms-playwright/webkit-* 2>/dev/null | tail -1)
 [ -d "$WK/Playwright.app" ] || { echo "no Playwright WebKit build in ~/Library/Caches/ms-playwright"; exit 1; }
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/blog-wk-XXXXXX")
-trap 'pkill -f "$WK/Playwright.app/Contents/MacOS/Playwright" 2>/dev/null; [ -n "${PX:-}" ] && kill $PX 2>/dev/null; rm -rf "$TMP"' EXIT
+trap 'pkill -f "Playwright.*--user-data-dir=$TMP/profile" 2>/dev/null; [ -n "${PX:-}" ] && kill $PX 2>/dev/null; rm -rf "$TMP"' EXIT
 swiftc -O "$HERE/cap.swift" -o "$TMP/cap" 2>/dev/null || { echo "swiftc failed (Xcode command line tools?)"; exit 1; }
 rm -rf "$OUT"; mkdir -p "$OUT"; : > "$OUT.log"
 "$ROOT/.venv/bin/python" "$HERE/proxy.py" 5420 "$UP" "$STEPS" "$OUT.log" & PX=$!; disown $PX
 sleep 1
 open -n -a "$WK/Playwright.app" --env DYLD_FRAMEWORK_PATH="$WK" --env DYLD_LIBRARY_PATH="$WK" --args --user-data-dir="$TMP/profile" "http://127.0.0.1:5420/"
 for _ in $(seq 1 50); do grep -q '"x"' "$OUT.log" && break; sleep .2; done
-PID=$(pgrep -f "$WK/Playwright.app/Contents/MacOS/Playwright" | head -1)
+# our own window: another Playwright WebKit (headless, from some other project) may be running too, so look for the
+# profile folder made for this recording, not just the program
+PID=$(pgrep -f "Playwright.*--user-data-dir=$TMP/profile" | head -1)
 [ -n "$PID" ] || { echo "WebKit did not start"; exit 1; }
 "$TMP/cap" "$PID" "$SECS" "$OUT"
 grep -o '"m":"[^"]*"' "$OUT.log" | grep -i missing

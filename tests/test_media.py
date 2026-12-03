@@ -243,6 +243,20 @@ def test_pages_scroll_effect(admin, client):
     assert admin.put('/pages', json=q).get_json()['theme']['scroll'] == {'mode': 'off', 'style': 'fade', 'amp': 's'}
 
 
+def test_blog_shows_the_grid_by_default(admin, client):
+    p = admin.get('/pages').get_json()
+    assert p['blog']['view'] == 'grid'
+    html = client.get('/blog').get_data(as_text=True)
+    assert 'class="list grid" id="list"' in html
+    assert 'aria-pressed="true" data-layout="grid"' in html and 'aria-pressed="false" data-layout="list"' in html
+    # the list stays a choice in the admin, and a value that is neither keeps what was saved
+    p['blog']['view'] = 'list'
+    assert admin.put('/pages', json=p).get_json()['blog']['view'] == 'list'
+    assert 'class="list" id="list"' in client.get('/blog').get_data(as_text=True)
+    p['blog']['view'] = 'tiles'
+    assert admin.put('/pages', json=p).get_json()['blog']['view'] == 'list'
+
+
 def test_old_database_gets_the_name_column(tmp_path, monkeypatch):
     path = tmp_path / 'blog.db'
     con = sqlite3.connect(path)

@@ -70,6 +70,18 @@ class H(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(data)
             return
+        # OLD_DIR=<folder with another site.css / site.js> serves those instead, to compare a change with what was before
+        old = os.environ.get('OLD_DIR')
+        name = self.path.split('?')[0].rsplit('/', 1)[-1]
+        if old and self.path.startswith('/static/') and name in ('site.css', 'site.js'):
+            data = open(os.path.join(old, name), 'rb').read()
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/css; charset=utf-8' if name.endswith('.css') else 'text/javascript; charset=utf-8')
+            self.send_header('Content-Length', str(len(data)))
+            self.send_header('Cache-Control', 'no-store')
+            self.end_headers()
+            self.wfile.write(data)
+            return
         self.forward('GET', None)
 
     def forward(self, method, body):

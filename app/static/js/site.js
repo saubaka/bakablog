@@ -485,7 +485,10 @@
     const seg = $('.seg', view), list = $('#list', view), more = $('.more', view)
     const pill = () => { const on = $('[aria-pressed="true"]', seg); seg.style.setProperty('--px', on.offsetLeft - 3 + 'px') }
     layoutPref()
-    pill()
+    /* the pill is put under the pressed button straight away, not slid there: it starts at the left, so with the grid
+       as the default it slid across every time the page opened */
+    const knob = $('.seg__pill', seg)
+    knob.style.transition = 'none'; pill(); void knob.offsetWidth; knob.style.transition = ''
     /* list ↔ grid, on the live page: the posts in sight fade up and away, the list takes its other shape, and they rise
        in again one after another (as pages do, see go). Not a view transition: Safari cut its picture of the old list
        away at once and showed the new one in steps. A quicker click wins */

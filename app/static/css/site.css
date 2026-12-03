@@ -353,7 +353,9 @@
   .list.grid .year { display: none; }
   .list.grid .card { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 14px; padding: 0; border: 0; }
   .list.grid .card .art { order: -1; aspect-ratio: 16 / 10; border-radius: var(--r-lg); }
-  .list.grid .card.no-art::before { content: ""; order: -1; display: block; aspect-ratio: 16 / 10; border-radius: var(--r-lg); background: var(--surface-2); }
+  /* a post without a cover keeps the place of one in the grid, so the cards in a row line up. On ::after: ::before is
+     the card's hover light (absolute, clear until hovered), and drawn there this block never showed */
+  .list.grid .card.no-art::after { content: ""; order: -1; display: block; aspect-ratio: 16 / 10; border-radius: var(--r-lg); background: var(--surface-2); }
   .more { display: flex; justify-content: center; margin-top: 36px; }
   .more .btn { min-width: 132px; }
   .more__btn { position: relative; overflow: hidden; transition: width .55s var(--spring-soft), min-width .55s var(--spring-soft), padding .45s var(--ease-out), opacity .35s var(--ease-out), scale .5s var(--spring-soft), transform var(--t-bouncy) var(--spring-bouncy), background-color var(--t-fast), color var(--t-fast); }

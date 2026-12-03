@@ -116,12 +116,13 @@ async function run(size) {
     check(tag('新文章逐个浮现（位移淡入和模糊分成两段动画）'), await until(() => page.evaluate(() => [...document.querySelectorAll('#list .card')].slice(8).some((c) => { const n = c.getAnimations().map((a) => a.animationName); return n.includes('rise') && n.includes('rise-f') })), 3000))
     check(tag('加载更多后共 12 篇，按钮消失'), await until(async () => (await page.locator('#list .card').count()) === 12 && (await page.locator('[data-act="more"]').count()) === 0, 4000))
     await page.evaluate(() => scrollTo(0, 0)); await wait(300)
-    await page.click('[data-layout="grid"]'); await wait(900)
-    check(tag('切换成网格'), await page.evaluate(() => document.getElementById('list').classList.contains('grid')))
+    // the grid is the default (2026-12-03); the list is the reader's choice and is remembered
+    check(tag('默认是网格'), await page.evaluate(() => document.getElementById('list').classList.contains('grid')))
     await shot('03_blog_grid')
+    await page.click('[data-layout="list"]'); await wait(900)
+    check(tag('切换成列表'), await page.evaluate(() => !document.getElementById('list').classList.contains('grid')))
     await page.reload(); await wait(800)
-    check(tag('网格视图会被记住'), await page.evaluate(() => document.getElementById('list').classList.contains('grid')))
-    await page.click('[data-layout="list"]'); await wait(700)
+    check(tag('列表视图会被记住'), await page.evaluate(() => !document.getElementById('list').classList.contains('grid')))
     // shared cover into the post
     await page.locator('.card[data-post="spring"]').scrollIntoViewIfNeeded()
     await page.click('.card[data-post="spring"] h2')

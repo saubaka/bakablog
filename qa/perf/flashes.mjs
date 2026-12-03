@@ -90,7 +90,7 @@ let bad = 0
 
 async function run(name, steps, start, prep) {
   const c = await launch(mobile ? { width: 390, height: 844, mobile: true } : { width: 1280, height: 800 })
-  await c.send('Page.addScriptToEvaluateOnNewDocument', { source: "try { localStorage.setItem('bb-dm', 'off'); localStorage.setItem('bb-layout', 'list') } catch (e) {}" })
+  await c.send('Page.addScriptToEvaluateOnNewDocument', { source: "try { localStorage.setItem('bb-dm', 'off'); localStorage.setItem('bb-view', 'list') } catch (e) {}" })
   if (process.env.OLD_DIR && name === 'site') await useOld(c)
   if (prep) await prep(c)
   await goto(c, BASE + start, 3500)
