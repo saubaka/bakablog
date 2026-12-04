@@ -427,3 +427,42 @@ def test_new_site_starts_with_big_cover_and_default_sky(admin, client):
     home = admin.get('/home').get_json()
     assert home['draft']['bg'] == 'cover' and home['draft']['bg_media'] is None and home['draft']['cover']['danmaku'] is False
     assert '/static/img/cover-1200.jpg?v=' in client.get('/admin/').get_data(as_text=True)
+
+
+def test_home_builtin_covers(admin, client):
+    """The cover pictures that come with the site: picked by key, a media library picture before them, the sky by default."""
+    from app import covers
+    cfg = admin.get('/home').get_json()['draft']
+    assert cfg['bg'] == 'cover' and cfg['bg_art'] == ''
+    cover_img = lambda html: html.split('class="cover__px')[1].split('</div>')[0]
+    assert 'img/cover.jpg' in cover_img(client.get('/').get_data(as_text=True))
+    # every one is there in all three sizes, and the editor gets the list
+    for k in covers.KEYS:
+        for suf in ('', '-1200', '-480'):
+            assert client.get(f'/static/img/covers/{k}{suf}.jpg').status_code == 200, (k, suf)
+    shell = client.get('/admin/').get_data(as_text=True)
+    assert 'data-arts=' in shell and 'covers/windchime-480.jpg' in shell
+
+    cfg['bg_art'] = 'seaside'
+    cfg['cover']['crop'] = {'x': .3, 'y': .2, 'w': .4, 'h': .5}
+    assert admin.put('/home', json={'config': cfg}).get_json()['draft']['bg_art'] == 'seaside'
+    admin.post('/home/publish')
+    img = cover_img(client.get('/').get_data(as_text=True))
+    assert 'covers/seaside.jpg' in img and 'width="2400" height="1600"' in img and 'img/cover.jpg' not in img
+    assert '--a:1.5;--cw:0.4;--chh:0.5' in img
+    cfg['cover']['crop'] = None
+    admin.put('/home', json={'config': cfg})
+    admin.post('/home/publish')
+    img = cover_img(client.get('/').get_data(as_text=True))
+    assert 'covers/seaside-1200.jpg' in img and '1200w' in img and '2400w' in img
+
+    # a picture from the media library comes first
+    m = admin.post('/media', data={'file': (png_bytes(1600, 900), 'c.png')}, content_type='multipart/form-data').get_json()
+    cfg['bg_media'] = m['id']
+    admin.put('/home', json={'config': cfg})
+    admin.post('/home/publish')
+    img = cover_img(client.get('/').get_data(as_text=True))
+    assert m['url'] in img and 'covers/' not in img
+    # anything else is not a built-in cover
+    cfg.update(bg_media=None, bg_art='../cover')
+    assert admin.put('/home', json={'config': cfg}).get_json()['draft']['bg_art'] == ''

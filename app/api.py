@@ -8,7 +8,7 @@ from pathlib import Path
 from flask import Blueprint, current_app, jsonify, request, send_file
 from werkzeug.security import check_password_hash
 
-from . import auth, backup, db, media, posts, redirects, settings, updates
+from . import auth, backup, covers, db, media, posts, redirects, settings, updates
 from .timeutil import local, short
 
 bp = Blueprint('api', __name__, url_prefix='/admin/api')
@@ -310,6 +310,7 @@ def clean_home(cfg: dict) -> dict:
             'cap': _pick(t.get('cap'), CAPS, 'pink'),
         },
         'bg_media': cfg.get('bg_media') if isinstance(cfg.get('bg_media'), int) and media.get(cfg.get('bg_media')) else None,
+        'bg_art': cfg.get('bg_art') if cfg.get('bg_art') in covers.KEYS else '',
         'blocks': [],
     }
     seen_keys, seen_types = set(), set()

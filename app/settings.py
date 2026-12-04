@@ -7,6 +7,8 @@ from . import db
 DEFAULTS = {
     'home': {
         'name': 'sauのblog', 'tagline': 'baka baka？', 'bg': 'cover', 'align': 'center', 'enter': 'pop', 'bg_media': None,
+        # one of the cover pictures that come with the site (covers.py), '' for the sky picture
+        'bg_art': '',
         'hover': 'wave', 'hover_amp': 'm',
         'title': {
             'style': 'sticker', 'fill': '', 'rim': '', 'rim_w': 'm',

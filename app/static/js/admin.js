@@ -838,6 +838,43 @@
     })
   }
 
+  /* the cover pictures that come with the site (covers.py; admin.html lists them on <body>), first the sky picture
+     a new site starts with (''): resolves with the key picked, or undefined when closed */
+  let artList = null
+  const ARTS = () => artList || (artList = (() => { try { return JSON.parse(document.body.dataset.arts || '[]') } catch (e) { return [] } })())
+  const artOf = (k) => { const a = k && ARTS().find((x) => x.key === k); return a ? { ...a, id: 'art-' + a.key, url: a.thumb_url } : null }
+  function artPicker(cur) {
+    hideFloats()
+    return new Promise((resolve) => {
+      let sel = cur
+      const all = [{ key: '', name: '默认', small_url: document.body.dataset.cover || '' }, ...ARTS()]
+      const m = document.createElement('div')
+      m.className = 'modal mpk mpk--art'
+      m.innerHTML = `<div class="mpk__box" role="dialog" aria-modal="true" aria-label="内置封面">
+        <div class="mpk__head"><h2>内置封面</h2><span class="sp"></span><button class="ibtn" type="button" data-k="x" aria-label="关闭">${icon('x')}</button></div>
+        <div class="mpk__grid">${all.map((a) => `<button type="button" class="mt${a.key === sel ? ' on' : ''}" data-art="${esc(a.key)}" aria-pressed="${a.key === sel}"><img class="lz" src="${esc(a.small_url)}" alt="" decoding="async"><span class="mt__chk" aria-hidden="true">${icon('check')}</span><small>${esc(a.name)}</small></button>`).join('')}</div>
+        <div class="mpk__foot"><span class="sp"></span><button class="btn" type="button" data-k="x">取消</button><button class="btn btn--primary" type="button" data-k="ok"${sel == null ? ' disabled' : ''}>使用</button></div></div>`
+      body.appendChild(m)
+      const grid = $('.mpk__grid', m), okBtn = $('[data-k="ok"]', m)
+      const close = (val) => { removeEventListener('keydown', key, true); m.classList.add('out'); m.addEventListener('animationend', () => m.remove(), { once: true }); resolve(val) }
+      const key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(undefined) } }
+      addEventListener('keydown', key, true)
+      m.addEventListener('click', (e) => {
+        if (e.target === m) { close(undefined); return }
+        const k = e.target.closest('[data-k]')
+        if (k) { close(k.dataset.k === 'ok' ? sel : undefined); return }
+        const t = e.target.closest('.mt[data-art]')
+        if (!t) return
+        sel = t.dataset.art
+        $$('.mt', grid).forEach((x) => { const on = x === t; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)) })
+        popIn($('.mt__chk', t))
+        okBtn.disabled = false
+      })
+      grid.addEventListener('dblclick', (e) => { const t = e.target.closest('.mt[data-art]'); if (t) close(t.dataset.art) })
+      setTimeout(() => { const on = $('.mt.on', grid) || $('.mt', grid); if (on) on.focus({ preventScroll: true }) }, 60)
+    })
+  }
+
   /* crop an image: drag the frame, pull its handles, pick a ratio; resolves with {x,y,w,h} fractions, null for the whole image, or undefined when cancelled */
   const RATIOS = [['free', '自由'], ['orig', '原图'], ['16:9', '16:9'], ['4:3', '4:3'], ['1:1', '1:1'], ['3:4', '3:4']]
   const HANDLES = { nw: [-1, -1], n: [0, -1], ne: [1, -1], e: [1, 0], se: [1, 1], s: [0, 1], sw: [-1, 1], w: [-1, 0] }
@@ -2366,6 +2403,8 @@
   const titleDirty = (T) => Object.keys(TITLE_DEF).some((k) => T[k] !== TITLE_DEF[k])
   const TITLE_SW = ['#F3F9FE', '#FFFFFF', '#5A5458', '#6B8CAE', '#8CC2EE', '#D896AB']
   const RIM_SW = ['#B4D8F4', '#8CC2EE', '#6C8EAD', '#EFBCCA', '#FFFFFF', '#5A5458']
+  /* the picture the cover shows: one from the media library (while the draft still points at it), else a built-in one */
+  const coverSrc = (H) => (hs.data.bg_media && H.bg_media === hs.data.bg_media.id ? hs.data.bg_media : null) || (H.bg === 'cover' ? artOf(H.bg_art) : null)
   /* the cover picture in the inspector, framed the way the cover frames a picked part (.cover__px--crop in site.css), in a 2:1 box */
   function bgThumb(m, c) {
     if (!c) return `<img class="lz" src="${esc(m.url)}" alt="">`
@@ -2418,12 +2457,12 @@
     if (b.type === 'hero') {
       const T = titleOf(H), ts = T.style || 'sticker', isRim = ts === 'sticker' || ts === 'thin'
       const solidDef = ts === 'solid' || ts === 'halo'
-      const m = hs.data.bg_media, pal = m ? palCache.get(`${m.id}:${(H.cover || {}).crop ? `${H.cover.crop.x},${H.cover.crop.y},${H.cover.crop.w},${H.cover.crop.h}` : 'full'}`) : null
+      const src = coverSrc(H), m = src, pal = m ? palCache.get(`${m.id}:${(H.cover || {}).crop ? `${H.cover.crop.x},${H.cover.crop.y},${H.cover.crop.w},${H.cover.crop.h}` : 'full'}`) : null
       f = `
       <div class="f"><label for="h-name">站名</label><input class="fld" id="h-name" data-k="name" value="${esc(H.name)}" maxlength="30"></div>
       <div class="f"><label for="h-tag">一句话</label><input class="fld" id="h-tag" data-k="tagline" value="${esc(H.tagline)}" maxlength="80"></div>
       <div class="f"><span class="lb">背景</span>${sgHTML('bg', [['plain', '纯色'], ['image', '图片'], ['cover', '大封面']], H.bg)}</div>
-      ${H.bg === 'image' || H.bg === 'cover' ? `<div class="f"><span class="lb">${H.bg === 'cover' ? '封面图' : '背景图'}</span><div class="cover-pick" id="bg-pick">${hs.data.bg_media ? `<div class="art pic">${bgThumb(hs.data.bg_media, H.bg === 'cover' ? (H.cover || {}).crop : null)}</div>` : H.bg === 'cover' ? `<div class="art pic"><img src="${esc(document.body.dataset.cover || '')}" alt=""></div><span class="cover-pick__tag">默认</span>` : '<div class="cover-pick__none">' + icon('image') + '</div>'}<div class="og-tools">${hs.data.bg_media && H.bg === 'cover' ? `<button class="ibtn" type="button" data-act="bg-crop" aria-label="显示范围" aria-pressed="${!!(H.cover || {}).crop}">${icon('crop')}</button>` : ''}${hs.data.bg_media ? `<button class="ibtn" type="button" data-act="bg-x" aria-label="移除">${icon('x')}</button>` : ''}<button class="ibtn" type="button" data-act="bg-lib" aria-label="选择图片">${icon('media')}</button></div></div></div>` : ''}
+      ${H.bg === 'image' || H.bg === 'cover' ? `<div class="f"><span class="lb">${H.bg === 'cover' ? '封面图' : '背景图'}</span><div class="cover-pick" id="bg-pick">${src ? `<div class="art pic">${bgThumb(src, H.bg === 'cover' ? (H.cover || {}).crop : null)}</div>${src.key ? `<span class="cover-pick__tag">${esc(src.name)}</span>` : ''}` : H.bg === 'cover' ? `<div class="art pic"><img src="${esc(document.body.dataset.cover || '')}" alt=""></div><span class="cover-pick__tag">默认</span>` : '<div class="cover-pick__none">' + icon('image') + '</div>'}<div class="og-tools">${src && H.bg === 'cover' ? `<button class="ibtn" type="button" data-act="bg-crop" aria-label="显示范围" aria-pressed="${!!(H.cover || {}).crop}">${icon('crop')}</button>` : ''}${src ? `<button class="ibtn" type="button" data-act="bg-x" aria-label="移除">${icon('x')}</button>` : ''}${H.bg === 'cover' ? `<button class="ibtn" type="button" data-act="bg-art" aria-label="内置封面">${icon('gallery')}</button>` : ''}<button class="ibtn" type="button" data-act="bg-lib" aria-label="选择图片">${icon('media')}</button></div></div></div>` : ''}
       ${H.bg === 'cover' ? coverInsp(H.cover || {}) : ''}
       <div class="insp-sub">
         <div class="f"><span class="lb">站名样式</span>${sgHTML('tstyle', [['sticker', '贴纸'], ['solid', '纯色'], ['thin', '轻描边'], ['halo', '柔光']], ts)}</div>
@@ -2475,7 +2514,7 @@
       setDirty(true)
       clearTimeout(saveT)
       saveT = setTimeout(() => {
-        saving = api('PUT', '/home', { config: H() }).then((r) => { hs.data.dirty = r.dirty; hs.data.bg_media = r.bg_media; if (reload) post({ type: 'home-reload', focus, demo }) }).catch(fail)
+        saving = api('PUT', '/home', { config: H() }).then((r) => { hs.data.dirty = r.dirty; const was = hs.data.bg_media; hs.data.bg_media = r.bg_media; if ((was && was.id) !== (r.bg_media && r.bg_media.id) && hs.sel === 'hero' && H().bg_media === (r.bg_media && r.bg_media.id)) redrawInsp(); if (reload) post({ type: 'home-reload', focus, demo }) }).catch(fail)
       }, reload ? delay : 600)
     }
     cleanups.push(() => clearTimeout(saveT))
@@ -2483,7 +2522,7 @@
     const redrawList = () => morph(hb, blockRows() + ADD_BLOCK())
     let palSeq = 0
     const loadPal = async () => {
-      const m = hs.data.bg_media, box = $('#bg-pal-box', insp), row = $('#bg-pal', insp)
+      const m = coverSrc(H()), box = $('#bg-pal-box', insp), row = $('#bg-pal', insp)
       if (!m || !box || !row) return
       const my = ++palSeq
       const pal = await extractPalette(m, (H().cover || {}).crop || null)
@@ -2544,8 +2583,8 @@
         if ((was === 'none') !== (v === 'none')) redrawInsp(); else $$('[data-hover]', insp).forEach((x) => x.setAttribute('aria-pressed', String(x === hv)))
         persist('hero', true, 'hover')
       }
-      if (e.target.closest('[data-act="bg-crop"]') && hs.data.bg_media) {
-        const c = await cropper(hs.data.bg_media, (H().cover || {}).crop || null, { ratios: COVER_RATIOS, label: '显示范围' })
+      if (e.target.closest('[data-act="bg-crop"]') && coverSrc(H())) {
+        const c = await cropper(coverSrc(H()), (H().cover || {}).crop || null, { ratios: COVER_RATIOS, label: '显示范围' })
         if (c !== undefined) { before(); H().cover = H().cover || {}; H().cover.crop = c; redrawInsp(); persist('hero') }
       }
       const pn = e.target.closest('[data-pin]')
@@ -2553,8 +2592,12 @@
         try { await api('POST', '/pin', { id: Number(pn.dataset.pin), on: true }); hs.data.posts.forEach((p) => { p.pinned = p.id === Number(pn.dataset.pin) }); $$('[data-pin]', insp).forEach((x) => x.setAttribute('aria-pressed', String(x === pn))); post({ type: 'home-reload', focus: hs.sel }); toast('置顶已更换') } catch (x) { fail(x) }
       }
       if (e.target.closest('[data-act="remove"]')) { before(); H().blocks = H().blocks.filter((x) => x.key !== hs.sel); hs.sel = 'hero'; redrawList(); redrawInsp(); persist() }
-      if (e.target.closest('[data-act="bg-lib"]')) { const [m] = await mediaPicker({ title: '选择封面图', ok: '使用' }); if (m) { before(); if (m.id !== H().bg_media && H().cover) H().cover.crop = null; H().bg_media = m.id; hs.data.bg_media = m; redrawInsp(); persist('hero') } }
-      if (e.target.closest('[data-act="bg-x"]')) { before(); H().bg_media = null; if (H().cover) H().cover.crop = null; hs.data.bg_media = null; redrawInsp(); persist('hero') }
+      if (e.target.closest('[data-act="bg-lib"]')) { const [m] = await mediaPicker({ title: '选择封面图', ok: '使用' }); if (m) { before(); if (m.id !== H().bg_media && H().cover) H().cover.crop = null; H().bg_media = m.id; H().bg_art = ''; hs.data.bg_media = m; redrawInsp(); persist('hero') } }
+      if (e.target.closest('[data-act="bg-art"]')) {
+        const k = await artPicker(H().bg_media ? null : H().bg_art || '')
+        if (k !== undefined && (k !== (H().bg_art || '') || H().bg_media)) { before(); H().bg_art = k; H().bg_media = null; hs.data.bg_media = null; if (H().cover) H().cover.crop = null; redrawInsp(); persist('hero') }
+      }
+      if (e.target.closest('[data-act="bg-x"]')) { before(); H().bg_media = null; H().bg_art = ''; if (H().cover) H().cover.crop = null; hs.data.bg_media = null; redrawInsp(); persist('hero') }
       const cx2 = e.target.closest('#dmw .chip button')
       if (cx2) { before(); const c = cx2.parentNode; H().cover.words = (H().cover.words || []).filter((w) => w !== c.dataset.w); c.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(.6)' }], { duration: 200, easing: ease }).finished.then(() => { redrawInsp(); persist('hero') }) }
       const palC = e.target.closest('[data-pal-c]')
@@ -2565,8 +2608,8 @@
         syncColorField($(`[data-cf="${k === 'fill' ? 'tfill' : 'trim'}"]`, insp), palC.dataset.palC)
         pushTitle(true)
       }
-      if (e.target.closest('[data-act="tmatch"]') && hs.data.bg_media) {
-        const pal = await extractPalette(hs.data.bg_media, (H().cover || {}).crop || null)
+      if (e.target.closest('[data-act="tmatch"]') && coverSrc(H())) {
+        const pal = await extractPalette(coverSrc(H()), (H().cover || {}).crop || null)
         if (!pal) return
         before()
         const T = titleOf(H())

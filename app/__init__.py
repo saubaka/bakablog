@@ -88,6 +88,9 @@ def create_app(test_config: dict | None = None) -> Flask:
         return url_for('static', filename=filename) + '?v=' + hit[1]
 
     app.jinja_env.globals['static_url'] = static_url
+    from . import covers
+    app.jinja_env.globals['cover_art'] = lambda key: covers.get(key, static_url)
+    app.jinja_env.globals['cover_arts'] = lambda: covers.listing(static_url)
 
     from . import admin, api, cli, public
     app.register_blueprint(public.bp)

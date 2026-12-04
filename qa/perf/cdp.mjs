@@ -128,18 +128,26 @@ export const FRAMES_STOP = `(() => { window.__frStop = true; const f = window.__
 
 export { sleep }
 
-/* A/B: serve site.css / site.js from another folder (OLD_DIR, e.g. a copy taken before a change) instead of the server's */
+/* A/B: serve site.css / site.js from another folder (OLD_DIR, e.g. a copy taken before a change) instead of the server's.
+   NOMOVE=1: the home cover as if 缓慢推近 were off (cover--move taken out of the home page's HTML, the full page and
+   the one the site fetches for an in-site page change), without touching the site's data. Either or both */
 export async function useOld(c) {
   const { readFileSync } = await import('node:fs')
-  const BAK = process.env.OLD_DIR.replace(/\/?$/, '/')
-  const css = readFileSync(BAK + 'site.css').toString('base64'), js = readFileSync(BAK + 'site.js').toString('base64')
-  await c.send('Fetch.enable', { patterns: [{ urlPattern: '*site.css*' }, { urlPattern: '*site.js*' }, { urlPattern: '*', resourceType: 'Document' }] })
+  const BAK = process.env.OLD_DIR ? process.env.OLD_DIR.replace(/\/?$/, '/') : null
+  const css = BAK && readFileSync(BAK + 'site.css').toString('base64'), js = BAK && readFileSync(BAK + 'site.js').toString('base64')
+  const noMove = !!process.env.NOMOVE
+  const patterns = [{ urlPattern: '*', resourceType: 'Document' }]
+  if (BAK) patterns.push({ urlPattern: '*site.css*' }, { urlPattern: '*site.js*' })
+  if (noMove) patterns.push({ urlPattern: '*', resourceType: 'Fetch' })
+  await c.send('Fetch.enable', { patterns })
   c.on('Fetch.requestPaused', async (p) => {
     const u = p.request.url
-    if (/site\.css/.test(u)) return c.send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'text/css; charset=utf-8' }], body: css })
-    if (/site\.js/.test(u)) return c.send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'text/javascript; charset=utf-8' }], body: js })
-    if (!u.startsWith(BASE + '/')) return c.send('Fetch.continueRequest', { requestId: p.requestId })
-    const r = await fetch(u); const html = await r.text()
+    if (BAK && /site\.css/.test(u)) return c.send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'text/css; charset=utf-8' }], body: css })
+    if (BAK && /site\.js/.test(u)) return c.send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'text/javascript; charset=utf-8' }], body: js })
+    const home = u === BASE + '/' || u.startsWith(BASE + '/?')
+    if (!u.startsWith(BASE + '/') || (p.resourceType === 'Fetch' && !home)) return c.send('Fetch.continueRequest', { requestId: p.requestId })
+    const r = await fetch(u, { headers: p.request.headers }); let html = await r.text()
+    if (noMove && home) html = html.replace(/ cover--move\b/g, '')
     return c.send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: r.status, responseHeaders: [{ name: 'Content-Type', value: 'text/html; charset=utf-8' }], body: Buffer.from(html).toString('base64') })
   })
 }

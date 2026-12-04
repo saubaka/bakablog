@@ -881,6 +881,11 @@
   .mt:hover small { opacity: 1; }
   .mt--up { display: grid; place-items: center; }
   .mpk__more { grid-column: 1 / -1; justify-self: center; height: 40px; padding: 0 18px; }
+  /* the built-in covers: landscape tiles with their names always shown */
+  .mpk--art .mpk__box { width: min(820px, 100%); height: auto; max-height: calc(100vh - 40px); }
+  .mpk--art .mpk__grid { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); }
+  .mpk--art .mt { aspect-ratio: 3 / 2; }
+  .mpk--art .mt small { opacity: 1; font-size: 12px; }
 
   /* ---- crop ---------------------------------------------------------------------------------------------------------- */
   .crop { background: rgba(var(--scrim), .55); }

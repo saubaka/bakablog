@@ -3,6 +3,7 @@
 // single frame and change back (a flash). Both ways in: a first visit with the cache off, and blog → home by the link.
 // node qa/perf/opening.mjs [runs] [mobile]      (reads only; BASE defaults to the QA site)
 // OLD_DIR=<folder with another site.css / site.js> serves those instead, to compare a change with what was there before
+// NOMOVE=1: as if the cover's 缓慢推近 were off (cdp.mjs useOld), to check that opening too
 import { launch, goto, evaluate, sleep, useOld, BASE } from './cdp.mjs'
 import { execFileSync } from 'node:child_process'
 import { writeFileSync, mkdtempSync, rmSync } from 'node:fs'
@@ -18,7 +19,7 @@ const PY = `
 import json, sys, base64, io
 from PIL import Image
 ev = json.load(open(sys.argv[1]))
-starts = [e['ts'] for e in ev if e.get('name') == 'Animation' and 'blur-cover' in json.dumps(e.get('args', {}))]
+starts = [e['ts'] for e in ev if e.get('name') == 'Animation' and any(k in json.dumps(e.get('args', {})) for k in ('blur-cover', 'cv-zoom', 'cover-open'))]
 t0 = min(starts or [0])
 shots = sorted([e for e in ev if e.get('name') == 'Screenshot' and 'args' in e], key=lambda e: e['ts'])
 fr = [((e['ts'] - t0) / 1000, list(Image.open(io.BytesIO(base64.b64decode(e['args']['snapshot']))).convert('L').resize((16, 10), Image.BOX).tobytes())) for e in shots]
@@ -36,7 +37,7 @@ let bad = 0
 for (const mode of ['cold', 'nav']) {
   for (let r = 0; r < +RUNS; r++) {
     const c = await launch(mobile ? { width: 390, height: 844, mobile: true } : { width: 1280, height: 800 })
-    if (process.env.OLD_DIR) await useOld(c)
+    if (process.env.OLD_DIR || process.env.NOMOVE) await useOld(c)
     await goto(c, BASE + '/blog', 2500)
     if (!(await evaluate(c, `!!document.querySelector('.island a[href="/"]')`))) { console.log(`${BASE}/blog did not load (is the QA site running?)`); rmSync(dir, { recursive: true, force: true }); await c.close(); process.exit(2) }
     if (mode === 'cold') { await c.send('Network.enable'); await c.send('Network.setCacheDisabled', { cacheDisabled: true }) }

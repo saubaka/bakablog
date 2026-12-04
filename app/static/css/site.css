@@ -695,7 +695,8 @@
      again; the slow zoom keeps going (site.js carries on its time) */
   #view.again [data-in], #view.again .hero--cover .cover__bg, #view.again .hero--cover .cover__shade, #view.again .hero--cover .cap,
   #view.again .hero--cover .cap__dot, #view.again .hero--cover .cap__t, #view.again .hero--cover .cvwave, #view.again .hero--cover .dm-tog,
-  #view.again .hero--cover .cover__down, #view.again .cover--move .cover__px { animation: none; }
+  #view.again .hero--cover .cover__down, #view.again .hero--cover .cover__px, #view.again .hero--cover .cover__px img,
+  #view.again .hero--cover .cover__bg::after { animation: none; }
   #view.again [data-in] { opacity: 1; }
   #view.again .cover--move .cover__px img { animation: kb 30s ease-in-out infinite alternate; }
   .js .island { animation: island-in 1s var(--spring-soft) .15s backwards, island-f 1s var(--spring-soft) .15s backwards; }
@@ -967,12 +968,42 @@
   /* the fade has its own gentler curve: inside cover-open (30% of an ease-out) the picture was half there in the first
      frame, a pop once the page before it had faded out */
   .js .hero--cover .cover__bg { animation: cover-open 1.5s var(--ease-out) var(--o) backwards, cover-fade .5s var(--ease-fade) var(--o) backwards; }
-  /* the picture's entrance zoom runs on the wrapper, the slow push-in on the picture itself, held at its first frame
+  /* the picture's entrance, for every cover with a picture (it used to be only with 缓慢推近 on; without it the picture
+     just faded in with the opening frame). Without 缓慢推近 it comes out of a pale haze: a little larger, soft and
+     paler, it settles (the wrapper) and clears (the picture, a filter on keyframes of its own) a little before the
+     name's letters land on it. Then one soft light passes over it (.cover__bg::after). No brightening in the haze, a
+     faint light, and the haze over by the time the letters land: otherwise spots under the name moved by 5 levels for
+     a frame as a letter rose over the picture still changing (qa/perf/opening.mjs, on this site's white drawing).
+     With 缓慢推近 the entrance stays as it was, zoom and blur only, with the light added: with the paler colours too
+     the same spots moved under the name again.
+     With 缓慢推近, the entrance zoom runs on the wrapper, the slow push-in on the picture itself, held at its first frame
      (backwards) while it waits: 1.153846 x 1.04 = 1.2 at the start and 1 x 1.04 at the hand-over, so every frame is as
      before. Run one after the other on the picture, the compositor could show a frame with neither between them: the
      picture dropped from 1.04 to 1 for that frame and the cover flashed (most on the left, far from the zoom centre) */
+  .js .hero--cover .cover__px:has(img) { animation: cv-zoom 1.6s var(--ease-out) var(--o) backwards; }
+  .js .hero--cover .cover__px img { animation: cv-haze 1.4s var(--ease-out) var(--o) backwards; }
   .js .cover--move .cover__px:has(img) { animation: blur-cover 1.9s var(--ease-out) var(--o) backwards; }
   .js .cover--move .cover__px img { animation: blur-cover-f 1.9s var(--ease-out) var(--o) backwards, kb 30s calc(var(--o) + 1.9s) ease-in-out infinite alternate backwards; }
+  /* the light: a band a little under half as wide as the cover, waiting outside it on the left (cut off by the frame)
+     and passing over to outside on the right. Drawn all along, never faded in: a light the size of 1.8 covers that
+     appeared out of nothing at its start cost a frame or two to draw, and under the capsule (which blurs what is behind
+     it) the cover flashed for a frame as it went past (qa/perf/opening.mjs) */
+  .hero--cover .cover__bg:has(img)::after {
+    content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 46%; translate: -100% 0; pointer-events: none; will-change: translate;
+    /* like the light on a bubble (the site's mark): a white core with a pale pink and a pale blue rim, so it shows on a
+       white picture too (white alone passed over this site's own cover unseen) */
+    background: linear-gradient(105deg, transparent 4%, color-mix(in srgb, var(--pink-300) 26%, transparent) 30%, rgba(255, 255, 255, .42) 50%, color-mix(in srgb, var(--blue-300) 30%, transparent) 70%, transparent 96%);
+  }
+  .js .hero--cover .cover__bg:has(img)::after { animation: cv-sheen 1.8s cubic-bezier(.45, .05, .35, 1) calc(var(--o) + 600ms) backwards; }
+  /* a picture not there yet when the cover opens (a first visit, a slow link): the sky stays in the frame, and the
+     picture comes in when it has come instead of appearing in one frame (site.js initCover). In time for the opening
+     it fades in on the way; later, the haze, the zoom and the light play again from then (-late: a new name restarts) */
+  .hero--cover .cover__px img { transition: opacity .7s var(--ease-fade); }
+  .hero--cover .cover__bg.cv-wait .cover__px img { opacity: 0; }
+  .js .hero--cover .cover__bg.cv-late .cover__px:has(img) { animation: cv-zoom-late 1.6s var(--ease-out) backwards; }
+  .js .hero--cover .cover__bg.cv-late .cover__px img { animation: cv-haze-late 1.4s var(--ease-out) backwards; }
+  .js .cover--move .cover__bg.cv-late .cover__px img { animation: cv-haze-late 1.4s var(--ease-out) backwards, kb 30s 1.6s ease-in-out infinite alternate backwards; }
+  .js .hero--cover .cover__bg.cv-late:has(img)::after { animation: cv-sheen-late 1.8s cubic-bezier(.45, .05, .35, 1) 400ms backwards; }
   .js .hero--cover .cover__shade { animation: fade-in 1.2s var(--ease-out) calc(var(--o) + 300ms) backwards; }
   .js .site:has(.cover--reach) > .foot { animation: fade-in .9s var(--ease-out) 900ms backwards; }
   [data-fx~="boot"]:not(.booted) .site:has(.cover--reach) > .foot { animation-delay: 1950ms; }
@@ -989,6 +1020,14 @@
   /* transform here and scale in kb: two properties, so the endless push-in is not held back by the opening */
   @keyframes blur-cover { from { transform: scale(1.153846); } to { transform: scale(1); } }
   @keyframes blur-cover-f { from { filter: blur(16px); } to { filter: blur(0); } }
+  @keyframes cv-zoom { from { transform: scale(1.06); } to { transform: scale(1); } }
+  @keyframes cv-zoom-late { from { transform: scale(1.06); } to { transform: scale(1); } }
+  /* clear by 70%, then no filter at all (a filter left on keeps the picture on a layer of its own) */
+  @keyframes cv-haze { from { filter: blur(14px) saturate(.6); } 70% { filter: blur(0) saturate(1); } to { filter: none; } }
+  @keyframes cv-haze-late { from { filter: blur(14px) saturate(.6); } 70% { filter: blur(0) saturate(1); } to { filter: none; } }
+  /* from just outside the frame on the left to just outside it on the right: 100% / 46% of the cover = 218% */
+  @keyframes cv-sheen { from { translate: -100% 0; } to { translate: 218% 0; } }
+  @keyframes cv-sheen-late { from { translate: -100% 0; } to { translate: 218% 0; } }
   @keyframes fade-in { from { opacity: 0; } }
   @keyframes cap-in { from { opacity: 0; scale: .7; clip-path: inset(0 calc(50% - 21px) 0 calc(50% - 21px) round 999px); } 35% { opacity: 1; } to { scale: 1; clip-path: inset(0 0 0 0 round 999px); } }
   /* the outline colour does nothing to the dot (it has no outline); it keeps this short pop on the main thread. On the
@@ -1204,8 +1243,8 @@
   ::view-transition-old(bb-cursor) { display: none; }
   ::view-transition-new(bb-cursor) { animation: none; }
   @media print { .cursor-cv { display: none; } }
-  [data-motion="lite"] .cover__px, [data-motion="lite"] .cover__px img, [data-motion="lite"] .pku__sw i { animation: none !important; }
+  [data-motion="lite"] .cover__px, [data-motion="lite"] .cover__px img, [data-motion="lite"] .cover__bg::after, [data-motion="lite"] .pku__sw i { animation: none !important; }
   [data-motion="lite"] .pku, [data-motion="lite"] .nc__in { translate: none !important; }
-  [data-motion="off"] .cvwave svg, [data-motion="off"] .cover__px, [data-motion="off"] .cover__px img { animation: none !important; }
-  @media (prefers-reduced-motion: reduce) { .dm, .petals { display: none; } .cover__px, .cover__px img, .cvwave svg { animation: none !important; } }
+  [data-motion="off"] .cvwave svg, [data-motion="off"] .cover__px, [data-motion="off"] .cover__px img, [data-motion="off"] .cover__bg::after { animation: none !important; }
+  @media (prefers-reduced-motion: reduce) { .dm, .petals { display: none; } .cover__px, .cover__px img, .cover__bg::after, .cvwave svg { animation: none !important; } }
 }

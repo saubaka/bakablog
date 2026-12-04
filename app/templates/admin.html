@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="{{ static_url('css/admin.css') }}">
 <script src="{{ static_url('js/theme.js') }}"></script>
 </head>
-<body class="adm" data-cover="{{ static_url('img/cover-1200.jpg') }}">
+<body class="adm" data-cover="{{ static_url('img/cover-1200.jpg') }}" data-arts='{{ cover_arts()|tojson }}'>
 <div class="orbs" aria-hidden="true"></div>
 <div class="veil" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><b></b></div>
 <button class="rail-btn" type="button" aria-label="菜单" aria-controls="rail" aria-expanded="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h9M5 17h14"/></svg></button>

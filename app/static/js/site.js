@@ -498,6 +498,21 @@
     const cover = $('.hero--cover', view)
     if (!cover) return
     const px = $('.cover__px', cover), down = $('.cover__down', cover)
+    /* the picture not there yet: kept out of sight (site.css .cv-wait) until it has come and is decoded, so it never
+       shows in one frame or half drawn. In time for the opening (within 0.45 s of its start) it just fades in on the
+       way; later, its entrance plays from then (.cv-late) */
+    const bg = $('.cover__bg', cover), im = px && $('img', px)
+    if (bg && im && !im.complete && !calm) {
+      const opens = performance.now() + openDelay()
+      bg.classList.add('cv-wait')
+      const come = () => {
+        if (!bg.isConnected) return
+        if (performance.now() - opens > 450) bg.classList.add('cv-late')
+        bg.classList.remove('cv-wait')
+      }
+      im.addEventListener('load', () => (im.decode ? im.decode() : Promise.resolve()).catch(() => {}).then(come), { once: true })
+      im.addEventListener('error', () => bg.classList.remove('cv-wait'), { once: true })
+    }
     if (down) down.addEventListener('click', () => scrollTo({ top: cover.offsetTop + cover.offsetHeight - 24, behavior: calm ? 'auto' : 'smooth' }))
     if (!calm && !lite) {
       onFrame(() => { const y = scrollY; if (y < cover.offsetHeight + 200) { const v = (y * .35).toFixed(1) + 'px'; return () => setVar(px, '--py', v) } })
