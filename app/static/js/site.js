@@ -19,7 +19,8 @@
   const STAR = '<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6L3.4 9.3l6-.7z"/>'
   const CHECK = '<path d="M5 12.5l4.5 4.5L19 7.5"/>'
   const CROSS = '<path d="M7 7l10 10M17 7L7 17"/>'
-  const view = $('#view')
+  /* the page's own box; a page change puts a fresh one in its place while the old one fades (pinOld, in go) */
+  let view = $('#view')
   const preview = view.dataset.preview === '1'
 
   /* the connection: said once as it goes, once as it comes back (say, in "the island"); then the pictures that could
@@ -49,22 +50,34 @@
   /* a reader returns the write it wants, or nothing; page readers go away with the page */
   const onFrame = (read, page = true) => { readers.add(read); if (page) cleanups.push(() => readers.delete(read)) }
 
-  /* ---- entrance: in view → 50 ms apart, up to 8; the rest when they come into view ---------------------------------
+  /* ---- entrance: what is on screen comes in by its place, the rest when it comes into view -------------------------
+     By place, not by the order in the page: the higher up, the sooner, and along a row from left to right, all of the
+     screen within about a quarter of a second (a list of 8 at 50 ms apart took 0.4 s, and the 9th on came in all at
+     once; the contents on the right of a post came in after paragraphs below it). Every block on screen comes in this
+     way, also one low on the screen where the scroll effect would take over: handed to the scroll at once, it showed
+     at the opacity of its place in the band, before the title and the text above it (see handOver).
      The rest are checked in the scroll frame, not with an IntersectionObserver: while an observer has anything to watch,
      Chrome runs the main thread every frame for as long as any animation plays (the cover, the drifting light), only
      to keep its answers fresh. Same line as before: the top edge above 92% of the screen. */
   const pending = new Set()
-  function reveal(scope) {
+  const WAVE = 180, WAVE_LATE = 120, WAVE_ROW = 40
+  const waveDelay = (b, f, span) => {
+    const y = Math.min(1, Math.max(0, (b.top - f.top) / f.h)), x = Math.min(1, Math.max(0, (b.left - f.left) / f.w))
+    return Math.round(y * span + x * WAVE_ROW)
+  }
+  /* late: blocks put in after the page (more posts), on a shorter wave */
+  function reveal(scope, late = false) {
     const els = $$('[data-in]:not(.in)', scope)
-    let i = 0
+    if (!els.length) return
     /* measure them all, then start them: measuring between starts would lay the page out once per element */
-    const vh = innerHeight, band = sfxOn ? sfxBand() : 0, fits = els.map((el) => sfxOn && sfxFits(el))
-    const seen = els.map((el, j) => {
-      const b = el.getBoundingClientRect()
-      return fits[j] ? b.top < vh - band && b.bottom > band : b.top < vh * .95 && b.bottom > 0
-    })
+    const vh = innerHeight, fits = els.map((el) => sfxOn && sfxFits(el)), rects = els.map((el) => el.getBoundingClientRect())
+    const on = rects.map((b, j) => b.bottom > 0 && b.top < (fits[j] ? vh : vh * .95))
+    /* timed from the highest block on screen, so the first one starts at once */
+    const vb = view.getBoundingClientRect(), tops = rects.filter((b, j) => on[j]).map((b) => b.top)
+    const top = tops.length ? Math.max(0, Math.min(...tops)) : 0
+    const f = { top, h: Math.max(1, vh - top), left: vb.left, w: Math.max(1, vb.width) }
     els.forEach((el, j) => {
-      if (seen[j]) { el.style.setProperty('--d', Math.min(i++, 8) * 50 + 'ms'); el.classList.add('in'); if (fits[j]) handOver(el) }
+      if (on[j]) { el.style.setProperty('--d', waveDelay(rects[j], f, late ? WAVE_LATE : WAVE) + 'ms'); el.classList.add('in'); if (fits[j]) handOver(el) }
       else if (fits[j]) el.classList.add('in', 'sv')
       else pending.add(el)
     })
@@ -94,16 +107,35 @@
     return true
   }
   /* after its entrance (or the quick fade when coming back), a block on screen is handed to the scroll; an entrance
-     swapped for another one on the way (.seen) is waited for again */
+     swapped for another one on the way (.seen) is waited for again. Only once it is clear of both bands, where the
+     scroll effect would show it whole as well: still low on the screen, it would drop to the opacity of its place in
+     the band the moment it was handed over; so it waits there (offBand) until a scroll has taken it out. A block that
+     can never leave the top band (a page title at the top of a phone screen) stays with its entrance and is not faded
+     by the scroll at all: it used to rest at 0.93, the page not scrolled at all */
+  const offBand = new Set()
+  const clearOfBands = (b, band) => b.top <= innerHeight - band && b.bottom >= band
   const handOver = (el) => {
     const step = () => {
       if (!el.isConnected || el.classList.contains('sv')) return
       const run = el.getAnimations ? el.getAnimations().filter((x) => window.CSSAnimation && x instanceof CSSAnimation && x.playState !== 'finished') : []
-      if (!run.length) { el.classList.add('sv'); return }
+      if (!run.length) {
+        if (clearOfBands(el.getBoundingClientRect(), sfxBand())) el.classList.add('sv')
+        else offBand.add(el)
+        return
+      }
       Promise.all(run.map((x) => x.finished)).then(step, () => requestAnimationFrame(step))
     }
     requestAnimationFrame(step)
   }
+  onFrame(() => {
+    if (!offBand.size) return
+    const band = sfxBand(), now = []
+    offBand.forEach((el) => {
+      if (!el.isConnected || el.classList.contains('sv')) { offBand.delete(el); return }
+      if (clearOfBands(el.getBoundingClientRect(), band)) now.push(el)
+    })
+    if (now.length) return () => now.forEach((el) => { offBand.delete(el); el.classList.add('sv') })
+  }, false)
   onFrame(() => {
     if (!pending.size) return
     const vh = innerHeight, now = []
@@ -115,7 +147,8 @@
     if (now.length) return () => now.forEach((el) => { pending.delete(el); el.style.setProperty('--d', '0ms'); el.classList.add('in') })
   }, false)
   /* the page can also grow or shrink without a scroll (more posts, a fold opened, fonts arriving): look again then */
-  if ('ResizeObserver' in window) new ResizeObserver(askFrame).observe(view)
+  const grows = 'ResizeObserver' in window ? new ResizeObserver(askFrame) : null
+  if (grows) grows.observe(view)
 
   /* ---- pointer effects: a soft light follows the pointer across article cards; buttons lean toward it --------------- */
   const GLOW = '.pku, .nc-card, .card, .feature'
@@ -357,31 +390,96 @@
     more.dataset.offset = x.offset
     if (x.done) $('.more__btn', more)?.remove()
   }
+  /* the pages of this visit as the server sent them, by history entry: going back or forward draws the page from here
+     at once, as the browser's own back does, instead of a blank screen while it is asked for again. Kept for 10
+     minutes; the first page is the one in the document, taken before it was set up (init) */
+  const kept = new Map()
+  const keep = (k, res) => { kept.delete(k); kept.set(k, { res, at: Date.now() }); if (kept.size > 24) kept.delete(kept.keys().next().value) }
+  const bare = (u) => String(u).split('#')[0]
+  if (!preview) keep(curKey, { url: location.href, ok: true, html: '<!doctype html>' + document.documentElement.outerHTML })
+  /* the island's item for a page, so its pill moves at the click rather than once the page is there */
+  const navOf = (u) => { const p = new URL(u, location.href).pathname; return p === '/' ? 'home' : /^\/(blog|post)(\/|$)/.test(p) ? 'blog' : 'search' }
+  /* a light blue ring in the middle of the screen, the admin's: only when the next page takes more than 300 ms, and
+     gone the moment it is there (the content is never held back for it) */
+  let ring = null, ringT = 0
+  function waitRing(on) {
+    if (on) {
+      if (!ring) {
+        ring = document.createElement('div')
+        ring.className = 'v-load'; ring.hidden = true; ring.setAttribute('aria-hidden', 'true')
+        ring.innerHTML = '<span class="v-load__ring"><svg class="v-load__track" viewBox="0 0 48 48"><circle cx="24" cy="24" r="19"/></svg><span class="v-load__a"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="19" pathLength="100"/></svg></span><span class="v-load__b"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="19" pathLength="100"/></svg></span></span>'
+        document.body.append(ring)
+      }
+      clearTimeout(ringT)
+      ring.hidden = false; ring.classList.remove('out'); void ring.offsetWidth; ring.classList.add('in')
+      return
+    }
+    if (!ring || ring.hidden || ring.classList.contains('out')) return
+    ring.classList.remove('in'); ring.classList.add('out')
+    ringT = setTimeout(() => { ring.hidden = true; ring.classList.remove('out') }, 280)
+  }
+  /* the next page is there while the old one is still fading: the old one is pinned where it is on the screen and goes
+     on fading over the page coming in (inert, out of the pointer's way and hidden from assistive tech), and a fresh
+     #view takes its place, so the next page is drawn at once instead of after the fade. Same id for the moment, so the
+     page's own styles (#view[data-page]) still hold for it; the fresh one comes first, so #view finds it */
+  function pinOld() {
+    const old = view, r = old.getBoundingClientRect(), fresh = old.cloneNode(false)
+    /* its own fade (v-leave) goes on as it is: started again from the value the script reads, Safari showed the page a
+       step darker for a frame (its compositor had gone further) */
+    fresh.classList.remove('v-leave'); fresh.removeAttribute('style')
+    old.before(fresh)
+    Object.assign(old.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', margin: '0', zIndex: '1' })
+    old.inert = true; old.setAttribute('aria-hidden', 'true')
+    const end = () => old.remove()
+    old.addEventListener('animationend', (e) => { if (e.target === old) end() })
+    setTimeout(end, 300)
+    if (grows) { grows.unobserve(old); grows.observe(fresh) }
+    view = fresh
+  }
   let navSeq = 0, flying = null
-  /* art: the picture of the card that was clicked */
+  /* art: the picture of the card that was clicked.
+     The old page starts fading at the click and the next one is asked for at once (or taken from the pages already
+     seen); the moment it is there it comes in, even if the old one has not finished fading (pinOld). The island's pill
+     moves at the click; the footer fades with the old page and comes back after the new one, instead of standing alone
+     in the middle of an empty page and jumping down */
   async function go(url, push = true, art = null) {
     const seq = ++navSeq
     const leaving = curKey, leftAt = scrollY
     const from = view.dataset.page === 'post' ? $('.post', view)?.dataset.slug : null
-    const toPost = /^\/post\//.test(new URL(url, location.href).pathname)
+    const dest = new URL(url, location.href), toPost = /^\/post\//.test(dest.pathname)
     drop(flying); flying = null
-    const page = getPage(url)
+    const hit = !push && kept.get(keyOf())
+    const page = hit && Date.now() - hit.at < 600000 && bare(hit.res.url) === bare(dest.href) ? Promise.resolve(hit.res) : getPage(url)
+    const was = view.dataset.page === 'post' ? 'blog' : view.dataset.page
+    setNav(navOf(dest.href))
     let gone = Promise.resolve()
-    /* the picture that flies: the card's, into its post; or the post's own, leaving it for a page with its card */
-    const src = calm ? null : art || (from && !toPost ? $('.post__head .cover-hero', view) : null)
+    /* the picture that flies: the card's, into its post; or the post's own, leaving it for a page that may have its
+       card (home, the blog); to any other page it only floated alone over the empty page and faded */
+    const cards = dest.pathname === '/' || dest.pathname === '/blog'
+    const src = calm ? null : art || (from && !toPost && cards ? $('.post__head .cover-hero', view) : null)
     if (!calm) {
       flying = lift(src)
       $('.back', view)?.classList.add('out')
       view.classList.add('v-leave')
+      root.classList.add('v-going')
+      const v = view
       gone = new Promise((r) => {
         const t = setTimeout(r, 260)
-        view.addEventListener('animationend', function end(e) { if (e.target === view) { clearTimeout(t); view.removeEventListener('animationend', end); r() } })
+        v.addEventListener('animationend', function end(e) { if (e.target === v) { clearTimeout(t); v.removeEventListener('animationend', end); r() } })
       })
     }
+    const ringAt = setTimeout(() => { if (seq === navSeq) waitRing(true) }, 300)
+    /* the click is on screen (the fade begun) before the next page is drawn: in Safari a page there at once (kept, or
+       asked for before) was put in before the first frame after the click, which then went out late with the old page
+       already mostly gone, a jump instead of a fade. One frame at most */
+    const shown = calm ? null : new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
     /* no answer within 15 s counts as none */
     let res = null
     try { res = await Promise.race([page, wait(15000).then(() => null)]) } catch (e) { res = null }
+    clearTimeout(ringAt)
+    if (shown) await shown
     if (seq !== navSeq) return
+    waitRing(false)
     const doc = res && new DOMParser().parseFromString(res.html, 'text/html')
     const next = doc && doc.querySelector('#view')
     if (!next) {
@@ -389,11 +487,13 @@
       if (res && res.ok) { location.href = url; return }
       /* nothing came (the network, or the server down behind Cloudflare): stay on this page, which comes back as it
          was, and say so. Going back, the address bar already shows the other page: it shows this one again */
+      setNav(was)
       await gone
       if (seq !== navSeq) return
       drop(flying); flying = null
       if (src) src.style.visibility = ''
       $('.back', view)?.classList.remove('out')
+      root.classList.remove('v-going')
       if (view.classList.contains('v-leave')) {
         view.classList.remove('v-leave')
         view.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.22, 1, .36, 1)' })
@@ -402,12 +502,11 @@
       say('页面没打开', true)
       return
     }
-    await gone
-    if (seq !== navSeq) return
     closeSearch(true)
     stopPage()
     if (lbShut) lbShut(true)
     const put = hold(flying)
+    if (!calm && view.classList.contains('v-leave') && parseFloat(getComputedStyle(view).opacity) > .02) pinOld()
     view.innerHTML = next.innerHTML
     view.dataset.page = next.dataset.page
     document.title = doc.title
@@ -416,6 +515,7 @@
     scrolls.set(leaving, leftAt)
     root.classList.remove('lb-open')
     if (push) { curKey = newKey(); history.pushState({ k: curKey, inSite: true }, '', res.url); scrollTo(0, 0) } else { curKey = keyOf(); if (view.dataset.page === 'blog') { putBack(); layoutPref() } scrollTo(0, scrolls.get(curKey) || 0) }
+    if (res !== (hit && hit.res)) keep(curKey, { url: res.url, ok: res.ok, html: res.html })
     put()
     shownAt = location.href
     /* where it lands: the post's picture, or the card of the post just left (only a card in sight, see land) */
@@ -426,6 +526,7 @@
     /* going back, what was on screen just fades in: rising in again, the list went blank for a moment */
     if (!push) $$('[data-in].in', view).forEach((el) => el.classList.add('seen'))
     view.classList.remove('v-leave')
+    root.classList.remove('v-going')
     if (flying) { land(flying, spot); flying = null }
     view.focus({ preventScroll: true })
   }
@@ -622,14 +723,17 @@
       let n = 0
       parts().filter(inSight).forEach((el) => el.animate([{ opacity: 0, transform: 'translateY(18px) scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 560, delay: Math.min(n++, 8) * 55, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' }))
     })
-    /* load more: the button folds into a spinning ring, placeholders rise in one after another, then the posts take
-       their places and float up in turn; the button unfolds again, or shrinks away when there is nothing left */
+    /* load more: the posts go in the moment they are there and rise in by their place. The button folds into a spinning
+       ring only if the answer takes a moment (120 ms), and placeholders rise in only after 300 ms; when the posts come,
+       the placeholders fade where they are while the posts take their places. It used to hold on 0.26 s before the
+       placeholders, 0.52 s after the answer and 0.2 s more for them to fade: a second for an answer of 5 ms */
     more.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-act="more"]'); if (!b || b.disabled) return
       const key = curKey, w = b.offsetWidth
       b.disabled = true; b.setAttribute('aria-busy', 'true')
-      b.style.width = w + 'px'; void b.offsetWidth
-      b.classList.add('loading'); b.style.width = b.offsetHeight + 'px'
+      let folded = false
+      const fold = () => { folded = true; b.style.width = w + 'px'; void b.offsetWidth; b.classList.add('loading'); b.style.width = b.offsetHeight + 'px' }
+      const foldAt = setTimeout(fold, calm ? 0 : 120)
       const offset = Number(more.dataset.offset || 0), years = $$('.year', list), after = years.length ? years[years.length - 1].dataset.year : ''
       const sk = [0, 1, 2].map((i) => `<div class="skel-card" aria-hidden="true" style="--d:${i * 90}ms"><div><div class="skel t"></div><div class="skel p"></div><div class="skel m"></div></div><div class="skel a"></div></div>`).join('')
       /* nothing back (the network, an error page, no answer in 15 s): the stand-ins go, the button comes back and can
@@ -639,38 +743,41 @@
         fetch(`/blog/more?offset=${offset}&after=${encodeURIComponent(after)}`).then((r) => r.ok ? r.text().then((html) => ({ html, more: r.headers.get('X-More') === '1' })) : null),
         wait(15000).then(() => null),
       ]).catch(() => null).then((got) => { if (!got) failed = true; return got })
-      await wait(calm ? 0 : 260)
-      if (!failed) { list.insertAdjacentHTML('beforeend', sk); $$('.skel-card', list).forEach(inStep) }
+      const skAt = setTimeout(() => { if (!failed) { list.insertAdjacentHTML('beforeend', sk); $$('.skel-card', list).forEach(inStep) } }, calm ? 0 : 300)
       const got = await req
-      if (!got) {
-        const gone = $$('.skel-card', list)
-        gone.forEach((s) => s.classList.add('out'))
-        later(() => gone.forEach((s) => s.remove()), calm ? 0 : 200)
+      clearTimeout(foldAt); clearTimeout(skAt)
+      const sks = $$('.skel-card', list)
+      /* the button as it was; one that folded keeps turning while it unfolds */
+      const unfold = () => {
         b.removeAttribute('aria-busy')
+        if (!folded) { b.disabled = false; return }
         b.classList.remove('loading'); b.classList.add('settle'); b.style.width = w + 'px'
         later(() => { b.style.width = ''; b.disabled = false; b.classList.remove('settle') }, calm ? 0 : 520)
+      }
+      if (!got) {
+        sks.forEach((s) => s.classList.add('out'))
+        later(() => sks.forEach((s) => s.remove()), calm ? 0 : 200)
+        unfold()
         say('没加载出来', true)
         return
       }
       const html = got.html
-      await wait(calm ? 0 : 520)
-      const sks = $$('.skel-card', list)
-      sks.forEach((s) => s.classList.add('out'))
-      await wait(calm ? 0 : 200)
       const tmp = document.createElement('div'); tmp.innerHTML = html
       const nodes = [...tmp.children]
-      sks.forEach((s, i) => { if (nodes[i]) s.replaceWith(nodes[i]); else s.remove() })
-      nodes.slice(sks.length).forEach((n) => list.appendChild(n))
+      /* the placeholders leave the flow at their places (#list is their offset parent) and fade over the posts */
+      const at = sks.map((s) => [s, s.offsetLeft, s.offsetTop, s.offsetWidth, s.offsetHeight])
+      nodes.forEach((n) => list.insertBefore(n, sks[0] || null))
+      at.forEach(([s, l, t, sw, sh]) => {
+        Object.assign(s.style, { position: 'absolute', left: l + 'px', top: t + 'px', width: sw + 'px', height: sh + 'px', margin: '0' })
+        s.classList.add('out'); later(() => s.remove(), calm ? 0 : 220)
+      })
       more.dataset.offset = offset + nodes.filter((n) => n.classList.contains('card')).length
-      const hasMore = got.more, kept = extras.get(key)
-      extras.set(key, { html: (kept ? kept.html : '') + html, offset: more.dataset.offset, done: !hasMore })
-      pics(list); reveal(list); pointerFx(list)
-      b.removeAttribute('aria-busy')
-      if (hasMore) {
-        /* keeps turning while it fades out */
-        b.classList.remove('loading'); b.classList.add('settle'); b.style.width = w + 'px'
-        later(() => { b.style.width = ''; b.disabled = false; b.classList.remove('settle') }, calm ? 0 : 520)
-      } else {
+      const hasMore = got.more, had = extras.get(key)
+      extras.set(key, { html: (had ? had.html : '') + html, offset: more.dataset.offset, done: !hasMore })
+      pics(list); reveal(list, true); pointerFx(list)
+      if (hasMore) unfold()
+      else {
+        b.removeAttribute('aria-busy')
         b.classList.add('gone')
         later(() => b.remove(), calm ? 0 : 520)
       }
@@ -1014,7 +1121,13 @@
   function setNav(name) {
     $$('[data-nav]', island).forEach((a) => { if (a.dataset.nav === name) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current') })
     const on = $('[aria-current]', island), p = $('.nav-pill')
-    if (on) { p.style.opacity = '1'; p.style.setProperty('--px', on.offsetLeft + 'px'); p.style.setProperty('--pw', on.offsetWidth + 'px') } else p.style.opacity = '0'
+    if (!on) { p.style.opacity = '0'; return }
+    /* the first time it is simply there under its item: from nothing it slid over from the left (0.7 s) as the page
+       opened on anything but the home page */
+    const first = !p.style.getPropertyValue('--pw')
+    if (first) p.style.transition = 'none'
+    p.style.opacity = '1'; p.style.setProperty('--px', on.offsetLeft + 'px'); p.style.setProperty('--pw', on.offsetWidth + 'px')
+    if (first) { void p.offsetWidth; p.style.transition = '' }
   }
   island.style.transition = 'none'
   faces.read.inert = true; faces.search.inert = true; faces['note-a'].inert = true; faces['note-b'].inert = true
@@ -1360,4 +1473,7 @@
   if (root.matches('[data-fx~="boot"]:not(.booted)')) setTimeout(() => root.classList.add('booted'), 5000)
 
   init()
+  /* the post's own parts (its picture, title, text, contents) are given their entrance here (initPost); until then
+     site.css keeps them out of sight, or Chrome showed them whole for a frame or two and then made them rise in */
+  root.classList.add('site-ready')
 })()
