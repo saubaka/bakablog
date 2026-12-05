@@ -659,19 +659,20 @@
   @keyframes bar-run { 0% { scale: 0 1; } 60% { scale: .8 1; } 100% { scale: 1 1; opacity: 0; } }
 
   .js [data-in]:not(.in) { opacity: 0; }
-  /* .75 s: in by about 0.4 s (the ease-out is nearly there at half its time), all of a screen within 0.6 s with the
-     blocks timed by their place (site.js reveal) */
-  .js [data-in].in { animation: rise .75s var(--ease-out) var(--d, 0ms) backwards, rise-f .75s var(--ease-out) var(--d, 0ms) backwards; }
+  /* when each block starts (--d) is worked out in reading order by site.js / admin.js (reveal); a block of the scroll's
+     (.sv) gets the same rise by script, ending where the scroll puts it */
+  .js [data-in].in { animation: rise .9s var(--ease-out) var(--d, 0ms) backwards, rise-f .9s var(--ease-out) var(--d, 0ms) backwards; }
   .js [data-in="pop"].in { animation: pop-in var(--t-bouncy) var(--spring-bouncy) var(--d, 0ms) backwards; }
   .js [data-in="blur"].in { animation: blur-in 800ms var(--ease-out) var(--d, 0ms) backwards, blur-in-f 800ms var(--ease-out) var(--d, 0ms) backwards; }
   .js .nc-card[data-in].in { animation: stack-in 1.05s var(--ease-out) var(--d, 0ms) backwards; }
-  .js [data-in].in.seen { animation: fade-in 260ms var(--ease-fade) backwards; }
+  .js [data-in].in.seen { animation: fade-in 260ms var(--ease-fade) var(--d, 0ms) backwards; }
   /* ---- scrolling in and out (theme → 滚动动效; site.js "scrolling in and out") -------------------------------------
      Tied to the scroll, not to the clock: a block comes up out of a fade while its top is in the last --sfx-d of the
      screen, and lifts away into one while its bottom is in the first --sfx-d; scrolling back plays it backwards. Only
-     opacity, translate and scale move, and nothing runs while the page stands still. site.js puts .sv on a block once
-     its first entrance is over (or at once, for a block not on screen yet), so the two never pull at it together.
-     The band is also in site.js (sfxBand): keep them the same. */
+     opacity, translate and scale move, and nothing runs while the page stands still. site.js puts .sv on every block
+     at once; one on screen gets its timed rise over it by script, ending on the scroll's value (no hand-over moment).
+     The band is also in site.js (sfxBand): keep them the same. --sfx-x: a block so near the top of the page that it can
+     never leave the top band (site.js sets it) has its way out end there, so it is whole with the page at the top */
   :root { --sfx-y: 26px; --sfx-s: .97; --sfx-d: min(22vh, 170px); --sfx-ty: var(--sfx-y); --sfx-sc: var(--sfx-s); }
   :root[data-sfx-amp="s"] { --sfx-y: 14px; --sfx-s: .985; --sfx-d: min(16vh, 120px); }
   :root[data-sfx-amp="l"] { --sfx-y: 44px; --sfx-s: .94; --sfx-d: min(28vh, 220px); }
@@ -686,7 +687,7 @@
       animation: sfx-in 1ms cubic-bezier(.22, .7, .3, 1) both, sfx-out 1ms cubic-bezier(.6, 0, .8, .4) forwards;
       animation-duration: auto, auto;
       animation-timeline: view(), view();
-      animation-range: entry 0% entry var(--sfx-d), exit calc(100% - var(--sfx-d)) exit 100%;
+      animation-range: entry 0% entry var(--sfx-d), exit calc(100% - var(--sfx-x, var(--sfx-d))) exit 100%;
     }
     :root.sfx[data-sfx="enter"] [data-in].in.sv {
       animation: sfx-in 1ms cubic-bezier(.22, .7, .3, 1) both;
@@ -699,8 +700,7 @@
      again; the slow zoom keeps going (site.js carries on its time) */
   #view.again [data-in], #view.again .hero--cover .cover__bg, #view.again .hero--cover .cover__shade, #view.again .hero--cover .cap,
   #view.again .hero--cover .cap__dot, #view.again .hero--cover .cap__t, #view.again .hero--cover .cvwave, #view.again .hero--cover .dm-tog,
-  #view.again .hero--cover .cover__down, #view.again .hero--cover .cover__px, #view.again .hero--cover .cover__px img,
-  #view.again .hero--cover .cover__bg::after { animation: none; }
+  #view.again .hero--cover .cover__down, #view.again .hero--cover .cover__px, #view.again .hero--cover .cover__px img { animation: none; }
   #view.again [data-in] { opacity: 1; }
   #view.again .cover--move .cover__px img { animation: kb 30s ease-in-out infinite alternate; }
   .js .island { animation: island-in 1s var(--spring-soft) .15s backwards, island-f 1s var(--spring-soft) .15s backwards; }
@@ -715,15 +715,19 @@
   .name.wave .ch { animation: wave-ch 520ms var(--ease-out) calc(var(--i) * 45ms) both; }
   .shake { animation: shake .42s var(--ease-out); }
 
-  /* changing page (site.js go): the old page fades out on the live page, the next one rises in. Not a view transition:
-     in Safari its picture of the old page was cut away at once, and the new page was redrawn only every few frames.
-     The next page does not wait for the fade: a page there before the fade is over comes in at once, the old one
-     pinned over it, fading on (site.js pinOld) */
+  /* changing page (site.js go): the page on screen stays while the next one loads (.v-hold), dims past 300 ms (.v-wait,
+     as a list waiting in the admin), and fades out on the live page once the next one is there, which rises in. Not a
+     view transition: in Safari its picture of the old page was cut away at once, and the new page was redrawn only
+     every few frames */
+  #view.v-hold { pointer-events: none; }
+  #view.v-wait { opacity: .5; transition: opacity var(--t-std) var(--ease-fade); }
   #view.v-leave { animation: 180ms var(--ease-fade) forwards fade-out; pointer-events: none; }
-  /* the footer goes with the old page and comes back after the new one (site.js .v-going): it stood alone in the middle
-     of the empty screen while a page loaded, then jumped to the bottom of the next page */
+  /* the footer: it goes with the old page (a copy of it, site.js pinOld, or itself with a page gone after 1.2 s:
+     .v-going) and comes back under the next one (.v-foot taken off), instead of jumping from the middle of the screen
+     to the bottom of the next page */
   .site > .foot { transition: opacity .42s var(--ease-out) .2s; }
   .v-going .site > .foot { opacity: 0; transition: opacity 180ms var(--ease-fade); }
+  .site > .foot.v-foot { opacity: 0; transition: none; }
   /* the next page taking more than 300 ms: the admin's light blue ring in the middle of the screen (site.js waitRing),
      going the moment the page is there */
   .v-load { position: fixed; z-index: 20; inset: 0; display: grid; place-items: center; pointer-events: none; }
@@ -1004,11 +1008,11 @@
   /* the picture's entrance, for every cover with a picture (it used to be only with 缓慢推近 on; without it the picture
      just faded in with the opening frame). Without 缓慢推近 it comes out of a pale haze: a little larger, soft and
      paler, it settles (the wrapper) and clears (the picture, a filter on keyframes of its own) a little before the
-     name's letters land on it. Then one soft light passes over it (.cover__bg::after). No brightening in the haze, a
-     faint light, and the haze over by the time the letters land: otherwise spots under the name moved by 5 levels for
-     a frame as a letter rose over the picture still changing (qa/perf/opening.mjs, on this site's white drawing).
-     With 缓慢推近 the entrance stays as it was, zoom and blur only, with the light added: with the paler colours too
-     the same spots moved under the name again.
+     name's letters land on it. No brightening in the haze, and the haze over by the time the letters land: otherwise
+     spots under the name moved by 5 levels for a frame as a letter rose over the picture still changing
+     (qa/perf/opening.mjs, on this site's white drawing). With 缓慢推近 the entrance stays as it was, zoom and blur only:
+     with the paler colours too the same spots moved under the name again.
+     (v0.3.38 also passed a soft light over the picture from left to right; the user asked to take it out, 2026-12-06.)
      With 缓慢推近, the entrance zoom runs on the wrapper, the slow push-in on the picture itself, held at its first frame
      (backwards) while it waits: 1.153846 x 1.04 = 1.2 at the start and 1 x 1.04 at the hand-over, so every frame is as
      before. Run one after the other on the picture, the compositor could show a frame with neither between them: the
@@ -1017,26 +1021,14 @@
   .js .hero--cover .cover__px img { animation: cv-haze 1.4s var(--ease-out) var(--o) backwards; }
   .js .cover--move .cover__px:has(img) { animation: blur-cover 1.9s var(--ease-out) var(--o) backwards; }
   .js .cover--move .cover__px img { animation: blur-cover-f 1.9s var(--ease-out) var(--o) backwards, kb 30s calc(var(--o) + 1.9s) ease-in-out infinite alternate backwards; }
-  /* the light: a band a little under half as wide as the cover, waiting outside it on the left (cut off by the frame)
-     and passing over to outside on the right. Drawn all along, never faded in: a light the size of 1.8 covers that
-     appeared out of nothing at its start cost a frame or two to draw, and under the capsule (which blurs what is behind
-     it) the cover flashed for a frame as it went past (qa/perf/opening.mjs) */
-  .hero--cover .cover__bg:has(img)::after {
-    content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 46%; translate: -100% 0; pointer-events: none; will-change: translate;
-    /* like the light on a bubble (the site's mark): a white core with a pale pink and a pale blue rim, so it shows on a
-       white picture too (white alone passed over this site's own cover unseen) */
-    background: linear-gradient(105deg, transparent 4%, color-mix(in srgb, var(--pink-300) 26%, transparent) 30%, rgba(255, 255, 255, .42) 50%, color-mix(in srgb, var(--blue-300) 30%, transparent) 70%, transparent 96%);
-  }
-  .js .hero--cover .cover__bg:has(img)::after { animation: cv-sheen 1.8s cubic-bezier(.45, .05, .35, 1) calc(var(--o) + 600ms) backwards; }
   /* a picture not there yet when the cover opens (a first visit, a slow link): the sky stays in the frame, and the
      picture comes in when it has come instead of appearing in one frame (site.js initCover). In time for the opening
-     it fades in on the way; later, the haze, the zoom and the light play again from then (-late: a new name restarts) */
+     it fades in on the way; later, the haze and the zoom play again from then (-late: a new name restarts) */
   .hero--cover .cover__px img { transition: opacity .7s var(--ease-fade); }
   .hero--cover .cover__bg.cv-wait .cover__px img { opacity: 0; }
   .js .hero--cover .cover__bg.cv-late .cover__px:has(img) { animation: cv-zoom-late 1.6s var(--ease-out) backwards; }
   .js .hero--cover .cover__bg.cv-late .cover__px img { animation: cv-haze-late 1.4s var(--ease-out) backwards; }
   .js .cover--move .cover__bg.cv-late .cover__px img { animation: cv-haze-late 1.4s var(--ease-out) backwards, kb 30s 1.6s ease-in-out infinite alternate backwards; }
-  .js .hero--cover .cover__bg.cv-late:has(img)::after { animation: cv-sheen-late 1.8s cubic-bezier(.45, .05, .35, 1) 400ms backwards; }
   .js .hero--cover .cover__shade { animation: fade-in 1.2s var(--ease-out) calc(var(--o) + 300ms) backwards; }
   .js .site:has(.cover--reach) > .foot { animation: fade-in .9s var(--ease-out) 900ms backwards; }
   [data-fx~="boot"]:not(.booted) .site:has(.cover--reach) > .foot { animation-delay: 1950ms; }
@@ -1058,9 +1050,6 @@
   /* clear by 70%, then no filter at all (a filter left on keeps the picture on a layer of its own) */
   @keyframes cv-haze { from { filter: blur(14px) saturate(.6); } 70% { filter: blur(0) saturate(1); } to { filter: none; } }
   @keyframes cv-haze-late { from { filter: blur(14px) saturate(.6); } 70% { filter: blur(0) saturate(1); } to { filter: none; } }
-  /* from just outside the frame on the left to just outside it on the right: 100% / 46% of the cover = 218% */
-  @keyframes cv-sheen { from { translate: -100% 0; } to { translate: 218% 0; } }
-  @keyframes cv-sheen-late { from { translate: -100% 0; } to { translate: 218% 0; } }
   @keyframes fade-in { from { opacity: 0; } }
   @keyframes cap-in { from { opacity: 0; scale: .7; clip-path: inset(0 calc(50% - 21px) 0 calc(50% - 21px) round 999px); } 35% { opacity: 1; } to { scale: 1; clip-path: inset(0 0 0 0 round 999px); } }
   /* the outline colour does nothing to the dot (it has no outline); it keeps this short pop on the main thread. On the
@@ -1276,8 +1265,8 @@
   ::view-transition-old(bb-cursor) { display: none; }
   ::view-transition-new(bb-cursor) { animation: none; }
   @media print { .cursor-cv { display: none; } }
-  [data-motion="lite"] .cover__px, [data-motion="lite"] .cover__px img, [data-motion="lite"] .cover__bg::after, [data-motion="lite"] .pku__sw i { animation: none !important; }
+  [data-motion="lite"] .cover__px, [data-motion="lite"] .cover__px img, [data-motion="lite"] .pku__sw i { animation: none !important; }
   [data-motion="lite"] .pku, [data-motion="lite"] .nc__in { translate: none !important; }
-  [data-motion="off"] .cvwave svg, [data-motion="off"] .cover__px, [data-motion="off"] .cover__px img, [data-motion="off"] .cover__bg::after { animation: none !important; }
-  @media (prefers-reduced-motion: reduce) { .dm, .petals { display: none; } .cover__px, .cover__px img, .cover__bg::after, .cvwave svg { animation: none !important; } }
+  [data-motion="off"] .cvwave svg, [data-motion="off"] .cover__px, [data-motion="off"] .cover__px img { animation: none !important; }
+  @media (prefers-reduced-motion: reduce) { .dm, .petals { display: none; } .cover__px, .cover__px img, .cvwave svg { animation: none !important; } }
 }

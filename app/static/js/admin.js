@@ -11,7 +11,7 @@
   const ease = 'cubic-bezier(.22,1,.36,1)'
   const css = (k) => getComputedStyle(root).getPropertyValue(k).trim()
   const CSRF = $('meta[name="csrf"]').content
-  /* the page's box; a page change puts a fresh one in its place while the old one fades (leaveView) */
+  /* the page's box; a page change puts a fresh one in its place while the old one waits and fades (holdView) */
   let av = $('#av')
   const body = document.body
   const narrow = () => matchMedia('(max-width: 860px)').matches
@@ -119,35 +119,180 @@
       pick(box, box.dataset.step, v)
     }
   })
-  /* the way in, by place: the higher up, the sooner, and along a row from left to right; all of the screen within about
-     a quarter of a second. It used to go by the order in the page, 45 ms apart up to the 8th: the 9th on came in all
-     at once, the right column of 关于 after the left one below it, and the rows below the screen played their way in
-     where nobody saw them. Those now wait until they are scrolled to, and come in then (a bb:in event tells a number
-     in them to count) */
-  const WAVE = 220, WAVE_LATE = 140, WAVE_ROW = 50
-  const waveDelay = (b, f, span = WAVE) => {
-    const y = Math.min(1, Math.max(0, (b.top - f.top) / f.h)), x = Math.min(1, Math.max(0, (b.left - f.left) / f.w))
-    return Math.round(y * span + x * WAVE_ROW)
+  /* ---- the way in (site.css "rise", the same as on the site) ---------------------------------------------------------
+     Every block keeps the theme's rise (0.9 s, 22 px, out of a 6 px blur) and a page changed to its fade-in
+     (av-enter); only when is decided here, in reading order, as on the site (site.js reveal):
+     - blocks side by side are a band: the one on the right 70 ms after the one on its left (the numbers of the
+       dashboard 120 ms); a band 45 ms after the band above (35 ms from the 9th on), and not before that band has
+       begun its last row of parts (one sweep down the page, not a row of bare cards first)
+     - a block made of parts (a card: its heading, its rows, its fields) lets them rise after it has started (110 ms),
+       row by row 70 ms apart, left to right 25 ms apart (a wide row ends before the next begins; 35 ms from the
+       page's 9th row on); a box (a group with a look of its own) 90 ms before its own parts. They rise as the fields
+       of the login page do (rise, 0.8 s) without a blur of their own (the block's is over them), each to its own
+       resting look
+     Before, the blocks went by their order in the page, 45 ms apart up to the 8th: the 9th on came in at once, and the
+     right column of 关于 after the left one below it. Below the screen they wait until they are scrolled to and come in
+     then (an observer: the admin may have one); a bb:in event on a block tells a number in it to count */
+  const BAND_STEP = 45, BAND_FAST = 35, FAST_AFTER = 8, SIDE_LAG = 70, STAT_LAG = 120, PARTS_START = 110, BOX_LEAD = 90
+  const ROW_STEP = 70, ROW_FAST = 35, SAME_ROW = 25, AFTER_WIDE = 45, BAND_LEAD = 40, MAX_PARTS = 48
+  const PART = 'h1, h2, h3, h4, p, label, small, time, b, strong, button, input, textarea, select, li, img, svg, pre, table, iframe, .btn, .ibtn, .chip, .sg, .sw-t, .step, .chk, .thumb, .st, .count, .fld, .searchbox, .ic, .ml-t, .seo-r, .linkrow, .h-b, .frame, .meter, .art, .kao, .swatches, .cpick, .sfx-demo, .veil-demo, .boot--demo, .cur-stage, .dash-media, .dash-kpi__h, .dash-post, .dash-q, .dash-item, .row2, .f, .stat, .cfield, .nav-items > div, .hist > div, .log > div, .about-info > div'
+  /* rows of a list are units of their own, as table rows are (and inside a block: a list row, a field, a line with a
+     switch, a number with its label are each one part, PART) */
+  const NO_PARTS = '.p-row, .h-b, .linkrow, .ml-t, .seo-r'
+  const CONTROL = 'button, a[href], input, select, textarea'
+  const textIn = (el) => { for (const n of el.childNodes) if (n.nodeType === 3 && n.textContent.trim()) return true; return false }
+  const boxed = (cs) => !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(cs.backgroundColor) || cs.boxShadow !== 'none' || (cs.backdropFilter && cs.backdropFilter !== 'none')
+    || ['Top', 'Right', 'Bottom', 'Left'].some((k) => parseFloat(cs['border' + k + 'Width']) > 0 && cs['border' + k + 'Style'] !== 'none')
+  function partsOf(block) {
+    if (/^(P|H[1-6]|LI|PRE|UL|OL|IMG)$/.test(block.tagName) || textIn(block) || block.matches(NO_PARTS)) return []
+    const out = []
+    const visit = (el, owner) => {
+      for (const c of el.children) {
+        if (out.length >= MAX_PARTS) return
+        if (c.matches('[data-in], script, template, datalist, .sr')) continue
+        const cs = getComputedStyle(c)
+        if (cs.display === 'contents') { visit(c, owner); continue }
+        /* nothing laid out, faded on purpose, or laid over the rest (a badge, a light, a placeholder's shimmer): left as
+           it is. A bar of buttons laid over a demo (主题 → 重播) is content, and comes in by its place: left as it was,
+           it was there with its box, before the row above the box */
+        if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < .05) continue
+        if ((cs.position === 'absolute' || cs.position === 'fixed') && (c.getAttribute('aria-hidden') === 'true' || !(c.matches(CONTROL) || c.querySelector(CONTROL)))) continue
+        /* its resting look, copied now: the style object is live, and read again after a part has been started it
+           would make the browser work the styles out once more for each part */
+        const q = { el: c, owner, to: { opacity: +cs.opacity, transform: cs.transform } }
+        if (c.matches(PART) || textIn(c)) { out.push(q); continue }
+        if (!c.children.length) { if (boxed(cs)) out.push(q); continue }
+        if (boxed(cs)) { q.box = true; out.push(q); visit(c, q); continue }
+        visit(c, owner)
+      }
+    }
+    visit(block, null)
+    return out.length >= 2 ? out : []
   }
+  /* inside a block: row by row (an element is in a row if its middle is within the span of the row's first element or
+     its top is level with it: a tall field beside a short one), left to right in a row */
+  function sweep(rects, rowsBefore) {
+    const order = rects.map((r, i) => ({ r, i })).sort((a, b) => a.r.top - b.r.top || a.r.left - b.r.left)
+    const rows = []
+    for (const e of order) {
+      const mid = (e.r.top + e.r.bottom) / 2, row = rows.slice(-2).find((x) => (mid >= x.top && mid <= x.bottom) || Math.abs(e.r.top - x.top) < 12)
+      if (row) row.items.push(e); else rows.push({ top: e.r.top, bottom: Math.max(e.r.bottom, e.r.top + 1), items: [e] })
+    }
+    const at = new Array(rects.length).fill(0)
+    let start = 0, last = 0
+    rows.forEach((row, n) => {
+      if (n) {
+        const fast = rowsBefore + n >= FAST_AFTER, wide = (rows[n - 1].items.length - 1) * SAME_ROW
+        start += Math.max(fast ? ROW_FAST : ROW_STEP, wide + (fast ? ROW_FAST : AFTER_WIDE))
+      }
+      row.items.sort((a, b) => a.r.left - b.r.left).forEach((e, k) => { at[e.i] = start + k * SAME_ROW; last = Math.max(last, at[e.i]) })
+    })
+    return { at, rows: rows.length, last }
+  }
+  /* when each of these blocks (all on screen) and each of their parts starts, from now; all measured before anything starts */
+  function plan(blocks) {
+    const vh = innerHeight
+    const items = blocks.map((el) => ({ el, r: el.getBoundingClientRect(), float: /^(absolute|fixed|sticky)$/.test(getComputedStyle(el).position), parts: partsOf(el) }))
+    for (const it of items) for (const q of it.parts) q.r = q.el.getBoundingClientRect()
+    const bands = []
+    for (const it of items.filter((x) => !x.float).sort((a, b) => a.r.top - b.r.top || a.r.left - b.r.left)) {
+      const last = bands[bands.length - 1]
+      if (!last || it.r.top >= last.bottom - 8) bands.push({ top: it.r.top, bottom: Math.min(it.r.bottom, vh), items: [it] })
+      else { last.items.push(it); last.bottom = Math.max(last.bottom, Math.min(it.r.bottom, vh)) }
+    }
+    /* what floats beside the flow (the blocks list of the home editor) joins the band it starts beside */
+    for (const it of items.filter((x) => x.float)) {
+      let band = null
+      for (const b of bands) if (b.top <= it.r.top + 8) band = b
+      if (band) band.items.push(it); else bands.unshift({ top: it.r.top, bottom: it.r.top, items: [it] })
+    }
+    const at = new Map()
+    let start = 0, end = 0, rows = 0
+    bands.forEach((band, n) => {
+      if (n) start = Math.max(start + (n >= FAST_AFTER ? BAND_FAST : BAND_STEP), end - BAND_LEAD)
+      end = start
+      let most = 0
+      /* left to right by columns; a block under another one in the same column of the band waits until that one has
+         begun its last row (关于: the backup under the numbers; the right column of the dashboard) */
+      const done = []
+      band.items.sort((a, b) => a.r.left - b.r.left || a.r.top - b.r.top).forEach((it) => {
+        const left = done.filter((d) => d.it.r.right <= it.r.left + 8)
+        const cols = new Set(left.map((d) => Math.round(d.it.r.left))).size
+        const above = done.filter((d) => d.it.r.bottom <= it.r.top + 8 && d.it.r.left < it.r.right - 8 && d.it.r.right > it.r.left + 8)
+        const t = Math.max(start + cols * (it.el.matches('.stat') ? STAT_LAG : SIDE_LAG), ...above.map((d) => d.last - BAND_LEAD))
+        const mine = { it, last: t }
+        done.push(mine)
+        at.set(it.el, t)
+        if (!it.float) end = Math.max(end, t)
+        const leaves = it.parts.filter((q) => !q.box && q.r.width > 0 && q.r.top < vh && q.r.bottom > 0)
+        if (!leaves.length) return
+        const first = t + PARTS_START, sw = sweep(leaves.map((q) => q.r), rows)
+        leaves.forEach((q, j) => at.set(q.el, first + sw.at[j]))
+        const depth = (q) => (q.owner ? depth(q.owner) + 1 : 0)
+        it.parts.filter((q) => q.box).sort((a, b) => depth(b) - depth(a)).forEach((box) => {
+          const kids = it.parts.filter((q) => q.owner === box && at.has(q.el)).map((q) => at.get(q.el))
+          if (kids.length) at.set(box.el, Math.max(t + 20, Math.min(...kids) - BOX_LEAD))
+        })
+        most = Math.max(most, sw.rows)
+        /* a block floating beside the flow does not hold up the flow under it */
+        mine.last = first + sw.last
+        if (!it.float) end = Math.max(end, first + sw.last)
+      })
+      rows += Math.max(1, most)
+    })
+    return { at, items }
+  }
+  const EASE_OUT = 'cubic-bezier(.22, 1, .36, 1)'
+  const risePart = (q, delay) => q.el.animate([{ opacity: 0, transform: `translateY(22px) scale(.97)${q.to.transform === 'none' ? '' : ' ' + q.to.transform}` }, q.to], { duration: 800, delay, easing: EASE_OUT, fill: 'backwards' })
+  /* A part is started a frame before its time, held hidden until then (its way in starts from nothing anyway). All
+     started at the page's first frame, each with its own wait, every one became a layer of its own in that frame, and
+     in Safari a page with thirty-odd fields (首页) had two more long frames than before the parts were there */
+  const partQ = []
+  let partTick = 0
+  function queuePart(q, when) {
+    q.was = q.el.style.opacity
+    q.el.style.opacity = '0'
+    partQ.push([when, q])
+    if (!partTick) partTick = requestAnimationFrame(runParts)
+  }
+  function runParts(now) {
+    partTick = 0
+    for (let i = partQ.length - 1; i >= 0; i--) {
+      const [when, q] = partQ[i]
+      if (when > now + 34) continue
+      partQ.splice(i, 1)
+      q.el.style.opacity = q.was
+      risePart(q, Math.max(0, when - now))
+    }
+    if (partQ.length) partTick = requestAnimationFrame(runParts)
+  }
+  /* when a part starts, for a number in it to count from then (countUp) */
+  const partAt = new WeakMap()
   const comeIn = (el, d) => { el.style.setProperty('--d', d + 'ms'); el.classList.add('in'); el.dispatchEvent(new Event('bb:in')) }
-  function reveal(scope) {
+  function enterNow(els, base) {
+    const { at, items } = plan(els)
+    const t0 = document.timeline.currentTime ?? performance.now()
+    for (const it of items) for (const q of it.parts) if (at.has(q.el)) partAt.set(q.el, base + at.get(q.el))
+    els.forEach((el) => comeIn(el, base + (at.get(el) || 0)))
+    for (const it of items) for (const q of it.parts) if (at.has(q.el)) queuePart(q, t0 + base + at.get(q.el))
+  }
+  /* base: how long after now the page's way in starts (render: the page before is on its way out) */
+  function reveal(scope, base = 0) {
     const els = $$('[data-in]:not(.in)', scope)
     if (!els.length) return
     if (calm) { els.forEach((el) => comeIn(el, 0)); return }
-    /* measure them all, then start them */
-    const vh = innerHeight, box = scope.getBoundingClientRect(), rects = els.map((el) => el.getBoundingClientRect())
-    /* timed from the highest block on screen, so the first one starts at once */
-    const top = Math.max(0, Math.min(vh * .5, ...rects.filter((r) => r.top < vh).map((r) => r.top)))
-    const f = { top, h: Math.max(1, vh - top), left: box.left, w: Math.max(1, box.width) }
-    const below = []
-    els.forEach((el, i) => { if (rects[i].top >= vh) below.push(el); else comeIn(el, waveDelay(rects[i], f)) })
+    const vh = innerHeight, rects = els.map((el) => el.getBoundingClientRect())
+    /* the last 6% of the screen counts as below it, as for the observer: a block with only its top edge in sight played
+       its way in out of sight */
+    const now = els.filter((el, i) => rects[i].top < vh * .94), below = els.filter((el, i) => rects[i].top >= vh * .94)
+    if (now.length) enterNow(now, base)
     if (!below.length) return
     if (!('IntersectionObserver' in window)) { below.forEach((el) => comeIn(el, 0)); return }
     const io = new IntersectionObserver((es) => {
-      const now = es.filter((e) => e.isIntersecting).map((e) => e.target)
-      if (!now.length) return
-      const rs = now.map((el) => el.getBoundingClientRect()), from = { top: Math.min(...rs.map((r) => r.top)), h: innerHeight, left: f.left, w: f.w }
-      now.forEach((el, i) => { io.unobserve(el); comeIn(el, waveDelay(rs[i], from, WAVE_LATE)) })
+      const seen = es.filter((e) => e.isIntersecting).map((e) => e.target)
+      if (!seen.length) return
+      seen.forEach((el) => io.unobserve(el))
+      enterNow(seen, 0)
     }, { rootMargin: '0px 0px -6% 0px' })
     below.forEach((el) => io.observe(el))
     cleanups.push(() => io.disconnect())
@@ -490,46 +635,68 @@
     if (seg[0] === 'edit' && /^\d+$/.test(seg[1] || '')) return { name: 'edit', id: Number(seg[1]) }
     return { name: PAGES[seg[0]] && seg[0] !== 'edit' ? seg[0] : 'dashboard' }
   }
-  /* Changing page: the rail answers at once (pill, width), the next page is asked for at the click, and it is drawn
-     the moment it is there. The old page does not hold it up: at the click it is pinned where it is on the screen and
-     fades away (inert, out of the pointer's way and hidden from assistive tech) while a fresh #av takes its place. A
-     light blue spinner shows only if the wait goes past 300 ms and goes the moment the page is there; it used to show
-     after 150 ms and then stay at least 420 ms, holding back a page that had come (+250 ms data: drawn at ~650 ms).
-     All of it on the live page: a view transition here showed snapshots of the two pages and swapped back to the real
-     page as it ended, and the panel flashed then. */
+  /* Changing page: the rail answers at once (pill, width) and the next page is asked for at the click. The page on
+     screen stays where it is while that loads: pinned there (inert, out of the pointer's way and hidden from assistive
+     tech), with a fresh, empty #av in its place that moves with the rail from the click as #av always did (the editor's
+     paper stops with the rail, see sideIn). Past 300 ms it dims and the spinner shows; past 1.2 s it goes. When the
+     next page is there the old one, if still there, fades out with its own fade (av-leave) and the next one comes in
+     90 ms later, the page fading in (av-enter) and its blocks rising (reveal): each page goes once and comes once.
+     Before, the next page waited for the old one to have faded and then for the spinner, which once shown stayed at
+     least 0.42 s (in v0.3.39 the old page went at the click, so a quick page came in over an empty panel). All on the
+     live page: a view transition here showed snapshots of the two pages and swapped back to the real page as it
+     ended, and the panel flashed then. With less motion the old page stays as it is until the next one replaces it */
   const loader = $('.av-load')
-  const SPIN_AFTER = 300
-  function leaveView() {
+  const SPIN_AFTER = 300, HOLD_CAP = 1200, AFTER_LEAVE = 90
+  let oldPage = null
+  function holdView() {
+    /* clicked again before the last page came: the same old page goes on waiting */
+    if (oldPage) return oldPage
     const old = av
     old.classList.remove('av-enter')
-    /* with less motion the old page simply stays until the next one replaces it (no empty screen meanwhile) */
-    if (calm || !old.firstElementChild) { old.inert = true; return }
+    old.inert = true
+    if (calm || !old.firstElementChild) return null
     const r = old.getBoundingClientRect(), cs = getComputedStyle(old)
     const fresh = document.createElement('main')
     fresh.id = 'av'; fresh.tabIndex = -1
     old.before(fresh)
-    /* its margin is resolved now, before the rail changes width (render): it then moves with the rail as #av always did
-       (the editor's paper slides left with the rail and stops with it, see sideIn) */
+    /* its margin is resolved now, before the rail changes width (render), so it moves with the rail */
     void getComputedStyle(fresh).marginLeft
     /* same id for the moment, so #av's own look still holds for the old one; held as it is (its margin and padding
-       would follow the next page's classes), and the fresh one comes first so #av finds it */
-    Object.assign(old.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', margin: '0', padding: cs.padding, boxSizing: 'border-box', transition: 'none', zIndex: '1' })
-    old.inert = true; old.setAttribute('aria-hidden', 'true')
-    old.classList.add('av-leave')
+       would follow the next page's classes), and the fresh one comes first so #av finds it. Out of the pointer's way
+       now, as av-leave will have it: set only then, it went down through the whole old page in the frame the next page
+       was drawn in */
+    Object.assign(old.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', margin: '0', padding: cs.padding, boxSizing: 'border-box', transition: 'none', zIndex: '1', pointerEvents: 'none' })
+    old.setAttribute('aria-hidden', 'true')
+    av = fresh
+    oldPage = { el: old, gone: false }
+    return oldPage
+  }
+  function letGo(h) {
+    if (!h || h.gone) return
+    h.gone = true
+    const old = h.el
+    /* with the first frame drawn after the next page is put in: started with the drawing, which takes a long frame,
+       the fade had used up part of its 0.18 s before it was first shown, and the old page dropped by half in one frame */
+    requestAnimationFrame(() => old.classList.add('av-leave'))
     const end = () => old.remove()
     old.addEventListener('animationend', (e) => { if (e.target === old && e.animationName === 'av-leave') end() })
     setTimeout(end, 400)
-    av = fresh
   }
+  let loaderOut = null
   function spin(on) {
     if (on) {
       if (!loader.hidden && !loader.classList.contains('out')) return
+      if (loaderOut) { loaderOut.cancel(); loaderOut = null }
       loader.hidden = false; loader.classList.remove('out'); void loader.offsetWidth; loader.classList.add('in')
       return
     }
     if (loader.hidden || loader.classList.contains('out')) return
+    /* it goes from where its way in has got to: shown a moment before the page came, its way out started from whole
+       and it flashed up before it went */
+    const r = $('.av-load__ring', loader), cs = getComputedStyle(r)
+    const out = loaderOut = r.animate([{ opacity: +cs.opacity, scale: cs.scale }, { opacity: 0, scale: .7 }], { duration: 260, easing: 'cubic-bezier(.55, 0, .7, .2)', fill: 'forwards' })
     loader.classList.remove('in'); loader.classList.add('out')
-    setTimeout(() => { if (loader.classList.contains('out')) { loader.hidden = true; loader.classList.remove('out') } }, 280)
+    setTimeout(() => { if (loaderOut !== out) return; out.cancel(); loaderOut = null; if (loader.classList.contains('out')) { loader.hidden = true; loader.classList.remove('out') } }, 280)
   }
   /* the blur at the top of the screen grows in over the first 56 px of scrolling, as on the site; in the editor it sits
      in the bar (.e-veil), the one across the screen is hidden there. The value is set on the veils, never on the root */
@@ -550,20 +717,21 @@
     lastHash = location.hash
     if (drawerOpen()) drawer(false)
     const load = PAGES[r.name](r).catch((e) => { fail(e); return () => { av.innerHTML = `<div class="a-head"><h1>${esc(e.message)}</h1></div>` } })
-    if (!first) leaveView()
+    const h = first ? null : holdView()
     const wasNarrow = body.classList.contains('narrow')
     body.classList.toggle('narrow', r.name === 'edit' || r.name === 'home')
     if (wasNarrow !== body.classList.contains('narrow')) railAt = document.timeline.currentTime
     setRail(r.name === 'edit' ? 'posts' : r.name)
     av.setAttribute('aria-busy', 'true')
     let ready = false
-    const t = setTimeout(() => { if (!ready && my === routeSeq) spin(true) }, SPIN_AFTER)
-    /* the click is on screen (rail, old page fading) before the next page is drawn: in Safari data there within a few ms
-       was drawn before the first frame after the click, which then went out late and all at once. One frame at most */
+    const t = setTimeout(() => { if (!ready && my === routeSeq) { spin(true); if (h && !h.gone) h.el.classList.add('av-wait') } }, SPIN_AFTER)
+    const cap = h ? setTimeout(() => { if (!ready && my === routeSeq) letGo(h) }, HOLD_CAP) : 0
+    /* the click is on screen (the rail) before the next page is drawn: in Safari data there within a few ms was drawn
+       before the first frame after the click, which then went out late and all at once. One frame at most */
     const shown = first || calm ? null : new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)))
     const draw = await load
     if (shown) await shown
-    ready = true; clearTimeout(t)
+    ready = true; clearTimeout(t); clearTimeout(cap)
     if (my !== routeSeq) return
     spin(false)
     /* the focus was on the old page (a link in it): it goes to the new one, as the site does; a rail link keeps it */
@@ -571,23 +739,24 @@
     cleanups.forEach((f) => f()); cleanups = []
     $$('.dock, .savebar, .slash, .fmt, .pop.confirm, .ml-side, .bmenu, .lpop, .itb-pop').forEach((x) => x.remove())
     body.classList.toggle('editing', r.name === 'edit')
+    const base = oldPage && !oldPage.gone ? AFTER_LEAVE : 0
+    letGo(oldPage); oldPage = null
     av.inert = false
     draw()
     av.removeAttribute('aria-busy')
     scrollTo(0, 0)
     veil(true)
     $$('.sg', av).forEach(sgPill)
-    /* the blocks come in one by one (reveal); a page without any (the editor) comes in as a whole, and only then: the
-       page fading in as a whole around blocks that rose in themselves showed every one twice over */
-    const blocks = !!av.querySelector('[data-in]')
-    reveal(av); magnets(av)
+    reveal(av, base); magnets(av)
     if (r.name === 'edit') sideIn()
-    if (!first && !blocks && !calm) {
+    if (!first && !calm) {
+      av.style.setProperty('--ad', base + 'ms')
       av.classList.add('av-enter')
       const done = (e) => { if (e.target === av && e.animationName === 'av-enter') { av.classList.remove('av-enter'); av.removeEventListener('animationend', done) } }
       av.addEventListener('animationend', done)
     }
-    if (!first && lost) av.focus({ preventScroll: true })
+    /* a frame on: focusing works the page's styles out at once, which the frame does anyway */
+    if (!first && lost) requestAnimationFrame(() => { if (my === routeSeq) av.focus({ preventScroll: true }) })
   }
   let leaving = null, lastHash = location.hash
   /* the editor's side panel comes in with the rail and the writing column. Opened from a page with the wide rail, the
@@ -2721,21 +2890,24 @@
   }
 
   /* ---- dashboard -------------------------------------------------------------------------------------------------- */
-  /* the numbers on the dashboard and 关于: written as they are, and a whole number of 10 or more counts up briefly
-     (0.5 s) as its card comes in, only once the card does (one below the screen counts when it is scrolled to). They
-     used to read 0 first and count for 1.1 s from the moment the page was drawn, 90 ms apart, the last one still moving
-     at 1.3 s; small ones and sizes (0.0 MB → 0.1 MB) changed for nothing */
-  const COUNT_MS = 500
+  /* the numbers on the dashboard and 关于 count up from 0 as before (1.1 s, easing out), each from the moment its card
+     (or the number itself, as a part of it) starts to rise: one below the screen counts when it is scrolled to. They
+     used to count from the moment the page was drawn, 90 ms apart, whether their card was in yet or not */
   function countUp(scope) {
     $$('[data-num]', scope).forEach((el) => {
       const to = Number(el.dataset.num), dec = String(el.dataset.num).includes('.') ? 1 : 0, unit = el.dataset.unit || ''
-      el.textContent = to.toFixed(dec) + unit
       const blk = el.closest('[data-in]')
-      if (calm || dec || to < 10 || !blk) return
+      if (calm || !blk) { el.textContent = to.toFixed(dec) + unit; return }
+      /* the frames start when the count does, and a frame that would write the same number again writes nothing (each
+         write lays the page out again) */
       const run = () => {
-        const t0 = performance.now() + (parseFloat(blk.style.getPropertyValue('--d')) || 0)
-        const f = (t) => { const k = Math.max(0, Math.min(1, (t - t0) / COUNT_MS)), e = 1 - Math.pow(1 - k, 3); el.textContent = Math.round(to * e) + unit; if (k < 1) requestAnimationFrame(f) }
-        requestAnimationFrame(f)
+        const wait = partAt.has(el) ? partAt.get(el) : parseFloat(blk.style.getPropertyValue('--d')) || 0, t0 = performance.now() + wait
+        const f = (t) => {
+          const k = Math.max(0, Math.min(1, (t - t0) / 1100)), e = 1 - Math.pow(1 - k, 4), s = (to * e).toFixed(dec) + unit
+          if (el.textContent !== s) el.textContent = s
+          if (k < 1) requestAnimationFrame(f)
+        }
+        later(() => requestAnimationFrame(f), Math.max(0, wait - 20))
       }
       if (blk.classList.contains('in')) run(); else blk.addEventListener('bb:in', run, { once: true })
     })

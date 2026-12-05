@@ -50,37 +50,202 @@
   /* a reader returns the write it wants, or nothing; page readers go away with the page */
   const onFrame = (read, page = true) => { readers.add(read); if (page) cleanups.push(() => readers.delete(read)) }
 
-  /* ---- entrance: what is on screen comes in by its place, the rest when it comes into view -------------------------
-     By place, not by the order in the page: the higher up, the sooner, and along a row from left to right, all of the
-     screen within about a quarter of a second (a list of 8 at 50 ms apart took 0.4 s, and the 9th on came in all at
-     once; the contents on the right of a post came in after paragraphs below it). Every block on screen comes in this
-     way, also one low on the screen where the scroll effect would take over: handed to the scroll at once, it showed
-     at the opacity of its place in the band, before the title and the text above it (see handOver).
-     The rest are checked in the scroll frame, not with an IntersectionObserver: while an observer has anything to watch,
-     Chrome runs the main thread every frame for as long as any animation plays (the cover, the drifting light), only
-     to keep its answers fresh. Same line as before: the top edge above 92% of the screen. */
+  /* ---- entrance (site.css "rise"; the cover and the stacked cards of the home page have their own) -----------------
+     Every block keeps the theme's own way in: it rises 22 px out of a 6 px blur, a little smaller, in 0.9 s. What is
+     decided here is only when, in reading order:
+     - blocks side by side (a row of the grid, the contents beside a post) are a band: the one on the right comes 70 ms
+       after the one on its left; a band comes 50 ms after the band above it (35 ms from the 9th on), and not before
+       the band above has begun its last row of parts (so the page is read down in one sweep, not a row of bare cards
+       first). Before, the blocks went by their order in the page, 50 ms apart up to the 8th: the rest came in at once,
+       and the contents beside a post after paragraphs below them
+     - a block made of several parts (a card: its picture, title, excerpt, date; the head of the blog: the title, the
+       count, the switch) lets them rise after it has started (110 ms), row by row 70 ms apart and left to right 25 ms
+       apart (a wide row ends before the next begins; 35 ms from the page's 9th row on); a small box (a field, a row of
+       chips) 90 ms before its own parts. They rise as the fields of the login page do (rise, 0.8 s), without a blur of
+       their own: the block's is over them. Each to its own resting look (a part faded on purpose stays faded)
+     - what is below the screen comes in as it is scrolled to: with 滚动动效 on, by the scroll as before; else in the
+       scroll frame, as before (no IntersectionObserver: while an observer has anything to watch, Chrome runs the main
+       thread every frame for as long as any animation plays; same line as before, the top edge above 92% of the screen)
+     With 滚动动效 on, a block on screen is the scroll's at once (.sv) and its timed rise is played over that by script,
+     from hidden to whatever the scroll gives it, live: the end of the animation is left open, and the browsers take the
+     value under it there. A block low on the screen ends part way in, as the scroll shows it, scrolling meanwhile is
+     followed, and there is no moment where the block is handed over (handed over once its rise was done, a block low
+     on the screen dropped from whole to its place in the band in one frame) */
   const pending = new Set()
-  const WAVE = 180, WAVE_LATE = 120, WAVE_ROW = 40
-  const waveDelay = (b, f, span) => {
-    const y = Math.min(1, Math.max(0, (b.top - f.top) / f.h)), x = Math.min(1, Math.max(0, (b.left - f.left) / f.w))
-    return Math.round(y * span + x * WAVE_ROW)
+  const BAND_STEP = 50, BAND_FAST = 35, FAST_AFTER = 8, SIDE_LAG = 70, PARTS_START = 110, BOX_LEAD = 90
+  const ROW_STEP = 70, ROW_FAST = 35, SAME_ROW = 25, AFTER_WIDE = 45, BAND_LEAD = 40, MAX_PARTS = 48
+  const EASE = 'cubic-bezier(.22, 1, .36, 1)'
+  /* rise and rise-f of site.css, for the script: the end left open */
+  const RISE = [{ offset: 0, opacity: 0, translate: '0 22px', scale: '.97' }]
+  const RISE_F = [{ filter: 'blur(6px)' }, { offset: .6, filter: 'blur(0px)' }, { filter: 'none' }]
+  const FADE = [{ offset: 0, opacity: 0 }]
+  /* the parts of a block, in the order they are read. A block that is itself text (a paragraph, a title, a block of
+     the post) has none, nor one whose parts have a way in of their own (the heads of the home page's sections) */
+  const PART = 'h1, h2, h3, h4, p, label, small, time, b, strong, button, input, textarea, select, li, img, svg, pre, blockquote, figure, table, .btn, .chip, .seg, .art, .tcov, .kao, .meta, .around a'
+  const NO_PARTS = '.sec__head--ic, .hero, .name, .cap, .prose *, .row, .year'
+  const textIn = (el) => { for (const n of el.childNodes) if (n.nodeType === 3 && n.textContent.trim()) return true; return false }
+  const boxed = (cs) => !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(cs.backgroundColor) || cs.boxShadow !== 'none' || (cs.backdropFilter && cs.backdropFilter !== 'none')
+    || ['Top', 'Right', 'Bottom', 'Left'].some((s) => parseFloat(cs['border' + s + 'Width']) > 0 && cs['border' + s + 'Style'] !== 'none')
+  function partsOf(block) {
+    if (/^(P|H[1-6]|LI|PRE|BLOCKQUOTE|FIGURE|TABLE|UL|OL|IMG)$/.test(block.tagName) || textIn(block) || block.matches(NO_PARTS) || block.closest('.prose')) return []
+    const out = []
+    const visit = (el, owner) => {
+      for (const c of el.children) {
+        if (out.length >= MAX_PARTS) return
+        if (c.matches('[data-in], script, template, .sr, .vh')) continue
+        const cs = getComputedStyle(c)
+        if (cs.display === 'contents') { visit(c, owner); continue }
+        /* nothing laid out, faded on purpose (an arrow shown on hover), or laid over the rest (a tag, a light): left as it is */
+        if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < .05 || cs.position === 'absolute' || cs.position === 'fixed') continue
+        /* its resting look, copied now: the style object is live, and read again after a part has been started it
+           would make the browser work the styles out once more for each part */
+        const p = { el: c, owner, to: { opacity: +cs.opacity, transform: cs.transform } }
+        if (c.matches(PART) || textIn(c)) { out.push(p); continue }
+        /* an empty element is a part only if it is drawn (a check box made of a border) */
+        if (!c.children.length) { if (boxed(cs)) out.push(p); continue }
+        /* a container with a look of its own (a field, a row of chips on a tint) comes in before what is in it */
+        if (boxed(cs)) { p.box = true; out.push(p); visit(c, p); continue }
+        visit(c, owner)
+      }
+    }
+    visit(block, null)
+    return out.length >= 2 ? out : []
   }
-  /* late: blocks put in after the page (more posts), on a shorter wave */
-  function reveal(scope, late = false) {
+  /* inside a block: row by row (an element is in a row if its middle is within the span of the row's first element or
+     its top is level with it, so a button beside a title is in the title's row), left to right in a row */
+  function sweep(rects, rowsBefore) {
+    const order = rects.map((r, i) => ({ r, i })).sort((a, b) => a.r.top - b.r.top || a.r.left - b.r.left)
+    const rows = []
+    for (const e of order) {
+      const mid = (e.r.top + e.r.bottom) / 2, row = rows.slice(-2).find((x) => (mid >= x.top && mid <= x.bottom) || Math.abs(e.r.top - x.top) < 12)
+      if (row) row.items.push(e); else rows.push({ top: e.r.top, bottom: Math.max(e.r.bottom, e.r.top + 1), items: [e] })
+    }
+    const at = new Array(rects.length).fill(0)
+    let start = 0, last = 0
+    rows.forEach((row, n) => {
+      if (n) {
+        const fast = rowsBefore + n >= FAST_AFTER, wide = (rows[n - 1].items.length - 1) * SAME_ROW
+        start += Math.max(fast ? ROW_FAST : ROW_STEP, wide + (fast ? ROW_FAST : AFTER_WIDE))
+      }
+      row.items.sort((a, b) => a.r.left - b.r.left).forEach((e, k) => { at[e.i] = start + k * SAME_ROW; last = Math.max(last, at[e.i]) })
+    })
+    return { at, rows: rows.length, last }
+  }
+  /* when each of these blocks (all on screen) and each of their parts starts, from now. Everything is measured here, before
+     anything is started: a measure between two starts would lay the page out again */
+  function plan(blocks) {
+    const vh = innerHeight
+    const items = blocks.map((el) => ({ el, r: el.getBoundingClientRect(), float: /^(absolute|fixed|sticky)$/.test(getComputedStyle(el).position), parts: partsOf(el) }))
+    for (const it of items) for (const p of it.parts) p.r = p.el.getBoundingClientRect()
+    const bands = []
+    for (const it of items.filter((x) => !x.float).sort((a, b) => a.r.top - b.r.top || a.r.left - b.r.left)) {
+      const last = bands[bands.length - 1]
+      if (!last || it.r.top >= last.bottom - 8) bands.push({ top: it.r.top, bottom: Math.min(it.r.bottom, vh), items: [it] })
+      else { last.items.push(it); last.bottom = Math.max(last.bottom, Math.min(it.r.bottom, vh)) }
+    }
+    /* what floats beside the flow (the contents of a post) joins the band it starts beside, without stretching it */
+    for (const it of items.filter((x) => x.float)) {
+      let band = null
+      for (const b of bands) if (b.top <= it.r.top + 8) band = b
+      if (band) band.items.push(it); else bands.unshift({ top: it.r.top, bottom: it.r.top, items: [it] })
+    }
+    const at = new Map()
+    let start = 0, end = 0, rows = 0
+    bands.forEach((band, n) => {
+      if (n) start = Math.max(start + (n >= FAST_AFTER ? BAND_FAST : BAND_STEP), end - BAND_LEAD)
+      end = start
+      let most = 0
+      /* left to right by columns; a block under another one in the same column of the band waits until that one has
+         begun its last row (关于: the backup under the numbers; the right column of the dashboard) */
+      const done = []
+      band.items.sort((a, b) => a.r.left - b.r.left || a.r.top - b.r.top).forEach((it) => {
+        const left = done.filter((d) => d.it.r.right <= it.r.left + 8)
+        const cols = new Set(left.map((d) => Math.round(d.it.r.left))).size
+        const above = done.filter((d) => d.it.r.bottom <= it.r.top + 8 && d.it.r.left < it.r.right - 8 && d.it.r.right > it.r.left + 8)
+        const t = Math.max(start + cols * SIDE_LAG, ...above.map((d) => d.last - BAND_LEAD))
+        const mine = { it, last: t }
+        done.push(mine)
+        at.set(it.el, t)
+        if (!it.float) end = Math.max(end, t)
+        const leaves = it.parts.filter((p) => !p.box && p.r.width > 0 && p.r.top < vh && p.r.bottom > 0)
+        if (!leaves.length) return
+        const first = t + PARTS_START, s = sweep(leaves.map((p) => p.r), rows)
+        leaves.forEach((p, j) => at.set(p.el, first + s.at[j]))
+        /* a box comes just before its first part, the innermost first */
+        const depth = (p) => (p.owner ? depth(p.owner) + 1 : 0)
+        it.parts.filter((p) => p.box).sort((a, b) => depth(b) - depth(a)).forEach((box) => {
+          const kids = it.parts.filter((p) => p.owner === box && at.has(p.el)).map((p) => at.get(p.el))
+          if (kids.length) at.set(box.el, Math.max(t + 20, Math.min(...kids) - BOX_LEAD))
+        })
+        most = Math.max(most, s.rows)
+        /* a block floating beside the flow does not hold up the flow under it */
+        mine.last = first + s.last
+        if (!it.float) end = Math.max(end, first + s.last)
+      })
+      rows += Math.max(1, most)
+    })
+    return { at, items }
+  }
+  /* a part rises from below into its own resting look (read in plan), so one shown faded or moved stays so after */
+  const risePart = (p, delay) => p.el.animate([{ opacity: 0, transform: `translateY(22px) scale(.97)${p.to.transform === 'none' ? '' : ' ' + p.to.transform}` }, p.to], { duration: 800, delay, easing: EASE, fill: 'backwards' })
+  /* A part is started a frame before its time, held hidden until then (its way in starts from nothing anyway): all
+     started at once, each with its own wait, they all became layers of their own in the page's first frame, and Safari
+     drew that frame late (the admin's 首页 had two more long frames for it) */
+  const partQ = []
+  let partTick = 0
+  function queuePart(p, when) {
+    p.was = p.el.style.opacity
+    p.el.style.opacity = '0'
+    partQ.push([when, p])
+    if (!partTick) partTick = requestAnimationFrame(runParts)
+  }
+  function runParts(now) {
+    partTick = 0
+    for (let i = partQ.length - 1; i >= 0; i--) {
+      const [when, p] = partQ[i]
+      if (when > now + 34) continue
+      partQ.splice(i, 1)
+      p.el.style.opacity = p.was
+      risePart(p, Math.max(0, when - now))
+    }
+    if (partQ.length) partTick = requestAnimationFrame(runParts)
+  }
+  const partsIn = (items, at, base) => {
+    const t0 = document.timeline.currentTime ?? performance.now()
+    for (const it of items) for (const p of it.parts) if (at.has(p.el)) queuePart(p, t0 + base + at.get(p.el))
+  }
+  /* base: the next page waits this long for the page before to be on its way out (go) */
+  function reveal(scope, { base = 0, back = false } = {}) {
     const els = $$('[data-in]:not(.in)', scope)
     if (!els.length) return
-    /* measure them all, then start them: measuring between starts would lay the page out once per element */
-    const vh = innerHeight, fits = els.map((el) => sfxOn && sfxFits(el)), rects = els.map((el) => el.getBoundingClientRect())
+    const vh = innerHeight, fits = els.map((el) => sfxOn && sfxFits(el) && !el.dataset.in), rects = els.map((el) => el.getBoundingClientRect())
     const on = rects.map((b, j) => b.bottom > 0 && b.top < (fits[j] ? vh : vh * .95))
-    /* timed from the highest block on screen, so the first one starts at once */
-    const vb = view.getBoundingClientRect(), tops = rects.filter((b, j) => on[j]).map((b) => b.top)
-    const top = tops.length ? Math.max(0, Math.min(...tops)) : 0
-    const f = { top, h: Math.max(1, vh - top), left: vb.left, w: Math.max(1, vb.width) }
+    const now = els.filter((el, j) => on[j])
+    /* with less motion (or coming back, a plain fade) all of it is there at once: no parts timed by script, which the
+       reduced-motion rule of site.css does not reach */
+    const { at, items } = back || calm ? { at: new Map(), items: [] } : plan(now)
+    /* a block that can never leave the top band (a title at the very top of the page, on a phone): its way out ends at
+       the top of the page, so it is whole while the page is at the top (it stayed at 0.93) */
+    const band = sfxOn ? sfxBand() : 0, tops = els.map((el, j) => fits[j] && rects[j].bottom + scrollY < band ? Math.max(1, rects[j].bottom + scrollY - 1) : 0)
+    /* writes from here on */
     els.forEach((el, j) => {
-      if (on[j]) { el.style.setProperty('--d', waveDelay(rects[j], f, late ? WAVE_LATE : WAVE) + 'ms'); el.classList.add('in'); if (fits[j]) handOver(el) }
-      else if (fits[j]) el.classList.add('in', 'sv')
-      else pending.add(el)
+      if (tops[j]) el.style.setProperty('--sfx-x', tops[j] + 'px')
+      if (!on[j]) { if (fits[j]) el.classList.add('in', 'sv'); else pending.add(el); return }
+      const d = base + (at.get(el) || 0)
+      if (fits[j]) {
+        el.classList.add('in', 'sv')
+        if (back) el.animate(FADE, { duration: 260, delay: base, easing: 'cubic-bezier(.4, 0, .6, 1)', fill: 'backwards' })
+        else {
+          el.animate(RISE, { duration: 900, delay: d, easing: EASE, fill: 'backwards' })
+          el.animate(RISE_F, { duration: 900, delay: d, easing: EASE, fill: 'backwards' })
+        }
+      } else {
+        el.style.setProperty('--d', d + 'ms')
+        el.classList.add('in')
+        if (back) el.classList.add('seen')
+      }
     })
+    partsIn(items, at, base)
   }
 
   /* ---- scrolling in and out (theme → 滚动动效; site.css "scrolling in and out") ----------------------------------
@@ -106,36 +271,7 @@
     }
     return true
   }
-  /* after its entrance (or the quick fade when coming back), a block on screen is handed to the scroll; an entrance
-     swapped for another one on the way (.seen) is waited for again. Only once it is clear of both bands, where the
-     scroll effect would show it whole as well: still low on the screen, it would drop to the opacity of its place in
-     the band the moment it was handed over; so it waits there (offBand) until a scroll has taken it out. A block that
-     can never leave the top band (a page title at the top of a phone screen) stays with its entrance and is not faded
-     by the scroll at all: it used to rest at 0.93, the page not scrolled at all */
-  const offBand = new Set()
-  const clearOfBands = (b, band) => b.top <= innerHeight - band && b.bottom >= band
-  const handOver = (el) => {
-    const step = () => {
-      if (!el.isConnected || el.classList.contains('sv')) return
-      const run = el.getAnimations ? el.getAnimations().filter((x) => window.CSSAnimation && x instanceof CSSAnimation && x.playState !== 'finished') : []
-      if (!run.length) {
-        if (clearOfBands(el.getBoundingClientRect(), sfxBand())) el.classList.add('sv')
-        else offBand.add(el)
-        return
-      }
-      Promise.all(run.map((x) => x.finished)).then(step, () => requestAnimationFrame(step))
-    }
-    requestAnimationFrame(step)
-  }
-  onFrame(() => {
-    if (!offBand.size) return
-    const band = sfxBand(), now = []
-    offBand.forEach((el) => {
-      if (!el.isConnected || el.classList.contains('sv')) { offBand.delete(el); return }
-      if (clearOfBands(el.getBoundingClientRect(), band)) now.push(el)
-    })
-    if (now.length) return () => now.forEach((el) => { offBand.delete(el); el.classList.add('sv') })
-  }, false)
+  /* below the screen (and not the scroll's): in the scroll frame as they come up, in the same reading order among them */
   onFrame(() => {
     if (!pending.size) return
     const vh = innerHeight, now = []
@@ -144,7 +280,12 @@
       const b = el.getBoundingClientRect()
       if (b.top < vh * .92 && b.bottom > 0) now.push(el)
     })
-    if (now.length) return () => now.forEach((el) => { pending.delete(el); el.style.setProperty('--d', '0ms'); el.classList.add('in') })
+    if (!now.length) return
+    const { at, items } = calm ? { at: new Map(), items: [] } : plan(now)
+    return () => {
+      now.forEach((el) => { pending.delete(el); el.style.setProperty('--d', (at.get(el) || 0) + 'ms'); el.classList.add('in') })
+      partsIn(items, at, 0)
+    }
   }, false)
   /* the page can also grow or shrink without a scroll (more posts, a fold opened, fonts arriving): look again then */
   const grows = 'ResizeObserver' in window ? new ResizeObserver(askFrame) : null
@@ -401,7 +542,7 @@
   const navOf = (u) => { const p = new URL(u, location.href).pathname; return p === '/' ? 'home' : /^\/(blog|post)(\/|$)/.test(p) ? 'blog' : 'search' }
   /* a light blue ring in the middle of the screen, the admin's: only when the next page takes more than 300 ms, and
      gone the moment it is there (the content is never held back for it) */
-  let ring = null, ringT = 0
+  let ring = null, ringT = 0, ringOut = null
   function waitRing(on) {
     if (on) {
       if (!ring) {
@@ -410,38 +551,62 @@
         ring.innerHTML = '<span class="v-load__ring"><svg class="v-load__track" viewBox="0 0 48 48"><circle cx="24" cy="24" r="19"/></svg><span class="v-load__a"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="19" pathLength="100"/></svg></span><span class="v-load__b"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="19" pathLength="100"/></svg></span></span>'
         document.body.append(ring)
       }
-      clearTimeout(ringT)
+      clearTimeout(ringT); if (ringOut) { ringOut.cancel(); ringOut = null }
       ring.hidden = false; ring.classList.remove('out'); void ring.offsetWidth; ring.classList.add('in')
       return
     }
     if (!ring || ring.hidden || ring.classList.contains('out')) return
+    /* it goes from where its way in has got to: shown a moment before the page came, its way out started from whole
+       and it flashed up before it went */
+    const r = $('.v-load__ring', ring), cs = getComputedStyle(r)
+    ringOut = r.animate([{ opacity: +cs.opacity, scale: cs.scale }, { opacity: 0, scale: .7 }], { duration: 260, easing: 'cubic-bezier(.55, 0, .7, .2)', fill: 'forwards' })
     ring.classList.remove('in'); ring.classList.add('out')
-    ringT = setTimeout(() => { ring.hidden = true; ring.classList.remove('out') }, 280)
+    ringT = setTimeout(() => { ring.hidden = true; ring.classList.remove('out'); if (ringOut) { ringOut.cancel(); ringOut = null } }, 280)
   }
-  /* the next page is there while the old one is still fading: the old one is pinned where it is on the screen and goes
-     on fading over the page coming in (inert, out of the pointer's way and hidden from assistive tech), and a fresh
-     #view takes its place, so the next page is drawn at once instead of after the fade. Same id for the moment, so the
-     page's own styles (#view[data-page]) still hold for it; the fresh one comes first, so #view finds it */
+  /* The page on screen stays as it is while the next one loads (inert and out of the pointer's way): past 300 ms it
+     dims and the ring shows; past 1.2 s it fades out as pages always did, leaving the ring. When the next page is there
+     the old one, if still there, is pinned where it is on the screen and fades out with its own fade (v-leave, 180 ms)
+     over a fresh #view, in which the next page comes in 90 ms later: each page goes once and comes once. Before, the old
+     page faded at the click and the next one waited for the fade (or, in v0.3.39, came in over a page already gone).
+     The pinned page keeps the id for the moment, so its own styles (#view[data-page]) still hold for it; the fresh one
+     comes first, so #view finds it. Its fade starts here, from the start: restarted part way, Safari showed a frame of
+     it darker */
+  const DIM_AFTER = 300, HOLD_CAP = 1200, AFTER_LEAVE = 90
+  const foot = $('.site > .foot')
   function pinOld() {
     const old = view, r = old.getBoundingClientRect(), fresh = old.cloneNode(false)
-    /* its own fade (v-leave) goes on as it is: started again from the value the script reads, Safari showed the page a
-       step darker for a frame (its compositor had gone further) */
-    fresh.classList.remove('v-leave'); fresh.removeAttribute('style')
+    fresh.classList.remove('v-leave', 'v-hold', 'v-wait'); fresh.removeAttribute('style'); fresh.removeAttribute('inert'); fresh.removeAttribute('aria-hidden')
+    /* the footer under a short page is on screen: a copy of it goes with the old page, the footer itself comes back
+       under the next page once that is in (it jumped from the middle of the screen to the bottom of the next page) */
+    const fr = foot && foot.getBoundingClientRect()
+    let copy = null
+    if (fr && fr.bottom > 0 && fr.top < innerHeight) {
+      copy = foot.cloneNode(true)
+      copy.setAttribute('aria-hidden', 'true')
+      Object.assign(copy.style, { position: 'fixed', left: fr.left + 'px', top: fr.top + 'px', width: fr.width + 'px', margin: '0', zIndex: '1', pointerEvents: 'none', transition: 'none' })
+    }
     old.before(fresh)
     Object.assign(old.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', margin: '0', zIndex: '1' })
     old.inert = true; old.setAttribute('aria-hidden', 'true')
-    const end = () => old.remove()
+    if (copy) document.body.append(copy)
+    /* its fade starts with the first frame drawn after the next page is put in. Started here, the drawing of the next
+       page (a long frame in Safari, longer for the homepage's cover) used up part of its 180 ms before it was first
+       shown: the old page went from whole to half, or to nothing, in one frame */
+    requestAnimationFrame(() => {
+      old.classList.add('v-leave')
+      if (copy) copy.animate([{ opacity: 0 }], { duration: 180, easing: 'cubic-bezier(.4, 0, .6, 1)', fill: 'forwards' })
+    })
+    const end = () => { old.remove(); if (copy) copy.remove() }
     old.addEventListener('animationend', (e) => { if (e.target === old) end() })
-    setTimeout(end, 300)
+    setTimeout(end, 400)
     if (grows) { grows.unobserve(old); grows.observe(fresh) }
     view = fresh
   }
+  /* the footer, hidden while the next page goes in, comes back under it (site.css .v-foot) */
+  const footBack = () => { if (!foot) return; foot.classList.add('v-foot'); void foot.offsetWidth; requestAnimationFrame(() => foot.classList.remove('v-foot')) }
   let navSeq = 0, flying = null
-  /* art: the picture of the card that was clicked.
-     The old page starts fading at the click and the next one is asked for at once (or taken from the pages already
-     seen); the moment it is there it comes in, even if the old one has not finished fading (pinOld). The island's pill
-     moves at the click; the footer fades with the old page and comes back after the new one, instead of standing alone
-     in the middle of an empty page and jumping down */
+  /* art: the picture of the card that was clicked. The next page is asked for at once (or taken from the pages already
+     seen); the island's pill moves at the click */
   async function go(url, push = true, art = null) {
     const seq = ++navSeq
     const leaving = curKey, leftAt = scrollY
@@ -452,31 +617,22 @@
     const page = hit && Date.now() - hit.at < 600000 && bare(hit.res.url) === bare(dest.href) ? Promise.resolve(hit.res) : getPage(url)
     const was = view.dataset.page === 'post' ? 'blog' : view.dataset.page
     setNav(navOf(dest.href))
-    let gone = Promise.resolve()
     /* the picture that flies: the card's, into its post; or the post's own, leaving it for a page that may have its
-       card (home, the blog); to any other page it only floated alone over the empty page and faded */
+       card (home, the blog); to any other page it only floated alone over the page and faded */
     const cards = dest.pathname === '/' || dest.pathname === '/blog'
     const src = calm ? null : art || (from && !toPost && cards ? $('.post__head .cover-hero', view) : null)
-    if (!calm) {
-      flying = lift(src)
-      $('.back', view)?.classList.add('out')
-      view.classList.add('v-leave')
-      root.classList.add('v-going')
-      const v = view
-      gone = new Promise((r) => {
-        const t = setTimeout(r, 260)
-        v.addEventListener('animationend', function end(e) { if (e.target === v) { clearTimeout(t); v.removeEventListener('animationend', end); r() } })
-      })
-    }
-    const ringAt = setTimeout(() => { if (seq === navSeq) waitRing(true) }, 300)
-    /* the click is on screen (the fade begun) before the next page is drawn: in Safari a page there at once (kept, or
-       asked for before) was put in before the first frame after the click, which then went out late with the old page
-       already mostly gone, a jump instead of a fade. One frame at most */
+    const v = view
+    if (!calm) { flying = lift(src); $('.back', v)?.classList.add('out') }
+    v.inert = true; v.classList.add('v-hold')
+    const dimAt = setTimeout(() => { if (seq === navSeq && v.isConnected) { v.classList.add('v-wait'); waitRing(true) } }, DIM_AFTER)
+    const capAt = calm ? 0 : setTimeout(() => { if (seq === navSeq && v === view) { v.classList.add('v-leave'); root.classList.add('v-going') } }, HOLD_CAP)
+    /* the click is on screen before the next page is drawn: in Safari a page there at once (kept, or asked for before)
+       went in before the first frame after the click, which then came late, a jump. One frame at most */
     const shown = calm ? null : new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
     /* no answer within 15 s counts as none */
     let res = null
     try { res = await Promise.race([page, wait(15000).then(() => null)]) } catch (e) { res = null }
-    clearTimeout(ringAt)
+    clearTimeout(dimAt); clearTimeout(capAt)
     if (shown) await shown
     if (seq !== navSeq) return
     waitRing(false)
@@ -488,12 +644,11 @@
       /* nothing came (the network, or the server down behind Cloudflare): stay on this page, which comes back as it
          was, and say so. Going back, the address bar already shows the other page: it shows this one again */
       setNav(was)
-      await gone
-      if (seq !== navSeq) return
       drop(flying); flying = null
       if (src) src.style.visibility = ''
       $('.back', view)?.classList.remove('out')
       root.classList.remove('v-going')
+      view.inert = false; view.classList.remove('v-hold', 'v-wait')
       if (view.classList.contains('v-leave')) {
         view.classList.remove('v-leave')
         view.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.22, 1, .36, 1)' })
@@ -506,7 +661,10 @@
     stopPage()
     if (lbShut) lbShut(true)
     const put = hold(flying)
-    if (!calm && view.classList.contains('v-leave') && parseFloat(getComputedStyle(view).opacity) > .02) pinOld()
+    /* still there (not gone at 1.2 s): it goes now, and the next page comes in as it goes */
+    let base = 0, pinned = false
+    if (!calm && !view.classList.contains('v-leave')) { pinOld(); pinned = true; base = push ? AFTER_LEAVE : 0 }
+    view.classList.remove('v-leave', 'v-hold', 'v-wait'); view.inert = false
     view.innerHTML = next.innerHTML
     view.dataset.page = next.dataset.page
     document.title = doc.title
@@ -522,10 +680,11 @@
     let spot = null
     if (flying) spot = view.dataset.page === 'post' ? (art ? $('.post__head .cover-hero', view) : null) : (from ? $(`[data-post="${CSS.escape(from)}"] [data-art]`, view) : null)
     if (spot) spot.dataset.land = ''
-    init()
-    /* going back, what was on screen just fades in: rising in again, the list went blank for a moment */
-    if (!push) $$('[data-in].in', view).forEach((el) => el.classList.add('seen'))
-    view.classList.remove('v-leave')
+    /* going back, what was on screen just fades in (reveal, back): rising in again, the list went blank for a moment */
+    enterBase = base
+    init({ base, back: !push })
+    enterBase = 0
+    if (pinned) footBack()
     root.classList.remove('v-going')
     if (flying) { land(flying, spot); flying = null }
     view.focus({ preventScroll: true })
@@ -553,12 +712,15 @@
   document.addEventListener('touchstart', warm, { passive: true })
 
   /* ---- pages --------------------------------------------------------------------------------------------------- */
-  function init() {
+  /* base: how long after now the page's way in starts (go: the page before is on its way out); the home page's opening
+     waits as long (openDelay) */
+  let enterBase = 0
+  function init(opts = {}) {
     const page = view.dataset.page
     setNav(page === 'post' ? 'blog' : page)
     ;({ home: initHome, blog: initBlog, post: initPost, search: initSearch, lost: initLost }[page] || (() => {}))()
     pics(view)
-    reveal(view)
+    reveal(view, opts)
     pointerFx(view)
     changed()
   }
@@ -571,6 +733,8 @@
     /* drawn again in the editor's preview: the name is there at once (see the preview below) */
     if (view.classList.contains('again')) name.classList.add('done')
     else {
+      /* the name without a cover waits too, as the cover's does through --o */
+      if (enterBase && !name.closest('.hero--cover')) name.style.setProperty('--nd', 80 + enterBase + 'ms')
       requestAnimationFrame(() => name.classList.add('in'))
       later(() => { name.classList.remove('in'); name.classList.add('done') }, calm || name.classList.contains('enter-none') ? 0 : nameTime(name))
     }
@@ -598,6 +762,7 @@
   function initCover() {
     const cover = $('.hero--cover', view)
     if (!cover) return
+    if (enterBase) cover.style.setProperty('--o', enterBase + 'ms')
     const px = $('.cover__px', cover), down = $('.cover__down', cover)
     /* the picture not there yet: kept out of sight (site.css .cv-wait) until it has come and is decoded, so it never
        shows in one frame or half drawn. In time for the opening (within 0.45 s of its start) it just fades in on the
@@ -659,12 +824,14 @@
     $$('.ch', name).forEach((ch, i) => later(() => { ch.classList.add('hv'); later(() => ch.classList.remove('hv'), hold) }, i * 110))
   }
   /* the opening waits for the loading screen the first time; the name settles after its last letter lands */
+  /* coming from another page of the site, the opening waits for that page to be on its way out (enterBase, go); the
+     cover's own animations wait through --o (initCover) */
   const openDelay = () => {
-    if (!root.matches('[data-fx~="boot"]:not(.booted)')) return 0
+    if (!root.matches('[data-fx~="boot"]:not(.booted)')) return enterBase
     const b = $('.boot')
     return b && b.dataset.sp === 's' ? 750 : b && b.dataset.sp === 'l' ? 1450 : 1050
   }
-  const nameTime = (name) => (name.closest('.hero--cover') ? 380 + openDelay() : 80) + $$('.ch', name).length * 60 + 1500
+  const nameTime = (name) => (name.closest('.hero--cover') ? 380 + openDelay() : 80 + enterBase) + $$('.ch', name).length * 60 + 1500
 
   /* NEW ARRIVAL: each card sticks a little lower than the one before; the ones underneath shrink and fade back */
   function stack() {
@@ -723,17 +890,18 @@
       let n = 0
       parts().filter(inSight).forEach((el) => el.animate([{ opacity: 0, transform: 'translateY(18px) scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 560, delay: Math.min(n++, 8) * 55, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' }))
     })
-    /* load more: the posts go in the moment they are there and rise in by their place. The button folds into a spinning
-       ring only if the answer takes a moment (120 ms), and placeholders rise in only after 300 ms; when the posts come,
-       the placeholders fade where they are while the posts take their places. It used to hold on 0.26 s before the
-       placeholders, 0.52 s after the answer and 0.2 s more for them to fade: a second for an answer of 5 ms */
+    /* load more, as it always went: the button folds into a spinning ring at the click, placeholders rise in one after
+       another (if the posts are not there within 0.26 s, the moment they always came), the posts take their places
+       and the button unfolds again, or shrinks away when there is nothing left. Nothing is held for show: the posts go
+       in when they are there (it used to wait 0.52 s more, and 0.2 s for the placeholders to go). A post taking a
+       placeholder's place does not come in a second time: it goes on with the placeholder's own way in where that is
+       at, and the two cross-fade in place; posts with no placeholder rise in by their place (reveal) */
     more.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-act="more"]'); if (!b || b.disabled) return
       const key = curKey, w = b.offsetWidth
       b.disabled = true; b.setAttribute('aria-busy', 'true')
-      let folded = false
-      const fold = () => { folded = true; b.style.width = w + 'px'; void b.offsetWidth; b.classList.add('loading'); b.style.width = b.offsetHeight + 'px' }
-      const foldAt = setTimeout(fold, calm ? 0 : 120)
+      b.style.width = w + 'px'; void b.offsetWidth
+      b.classList.add('loading'); b.style.width = b.offsetHeight + 'px'
       const offset = Number(more.dataset.offset || 0), years = $$('.year', list), after = years.length ? years[years.length - 1].dataset.year : ''
       const sk = [0, 1, 2].map((i) => `<div class="skel-card" aria-hidden="true" style="--d:${i * 90}ms"><div><div class="skel t"></div><div class="skel p"></div><div class="skel m"></div></div><div class="skel a"></div></div>`).join('')
       /* nothing back (the network, an error page, no answer in 15 s): the stand-ins go, the button comes back and can
@@ -743,14 +911,12 @@
         fetch(`/blog/more?offset=${offset}&after=${encodeURIComponent(after)}`).then((r) => r.ok ? r.text().then((html) => ({ html, more: r.headers.get('X-More') === '1' })) : null),
         wait(15000).then(() => null),
       ]).catch(() => null).then((got) => { if (!got) failed = true; return got })
-      const skAt = setTimeout(() => { if (!failed) { list.insertAdjacentHTML('beforeend', sk); $$('.skel-card', list).forEach(inStep) } }, calm ? 0 : 300)
+      const skAt = setTimeout(() => { if (!failed) { list.insertAdjacentHTML('beforeend', sk); $$('.skel-card', list).forEach(inStep) } }, calm ? 0 : 260)
       const got = await req
-      clearTimeout(foldAt); clearTimeout(skAt)
+      clearTimeout(skAt)
       const sks = $$('.skel-card', list)
-      /* the button as it was; one that folded keeps turning while it unfolds */
       const unfold = () => {
         b.removeAttribute('aria-busy')
-        if (!folded) { b.disabled = false; return }
         b.classList.remove('loading'); b.classList.add('settle'); b.style.width = w + 'px'
         later(() => { b.style.width = ''; b.disabled = false; b.classList.remove('settle') }, calm ? 0 : 520)
       }
@@ -763,18 +929,35 @@
       }
       const html = got.html
       const tmp = document.createElement('div'); tmp.innerHTML = html
-      const nodes = [...tmp.children]
-      /* the placeholders leave the flow at their places (#list is their offset parent) and fade over the posts */
-      const at = sks.map((s) => [s, s.offsetLeft, s.offsetTop, s.offsetWidth, s.offsetHeight])
-      nodes.forEach((n) => list.insertBefore(n, sks[0] || null))
-      at.forEach(([s, l, t, sw, sh]) => {
-        Object.assign(s.style, { position: 'absolute', left: l + 'px', top: t + 'px', width: sw + 'px', height: sh + 'px', margin: '0' })
-        s.classList.add('out'); later(() => s.remove(), calm ? 0 : 220)
+      const nodes = [...tmp.children], cards = nodes.filter((n) => n.classList.contains('card'))
+      /* read first: where each placeholder is (#list is their offset parent) and how far its way in has got */
+      const was = sks.map((s) => {
+        const a = s.getAnimations().find((x) => x.animationName === 'skel-in')
+        return { s, l: s.offsetLeft, t: s.offsetTop, w: s.offsetWidth, h: s.offsetHeight, a: a && a.playState === 'running' ? a.currentTime : null, d: a ? a.effect.getTiming().delay : 0 }
       })
-      more.dataset.offset = offset + nodes.filter((n) => n.classList.contains('card')).length
+      nodes.forEach((n) => list.insertBefore(n, sks[0] || null))
+      const fits = cards.map((c) => sfxOn && sfxFits(c))
+      const fade = (el, k) => [...el.children].forEach((ch) => ch.animate(k ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }], { duration: calm ? 0 : 280, easing: EASE, fill: k ? 'backwards' : 'forwards' }))
+      was.forEach((x, i) => {
+        const c = cards[i]
+        Object.assign(x.s.style, { position: 'absolute', left: x.l + 'px', top: x.t + 'px', width: x.w + 'px', height: x.h + 'px', margin: '0', pointerEvents: 'none' })
+        if (c) {
+          /* the post is in with no way in of its own: the scroll's, as any block on screen, or simply there */
+          c.classList.add('in')
+          if (fits[i]) c.classList.add('sv'); else c.style.animation = 'none'
+          if (x.a !== null && !calm) {
+            const on = c.animate([{ offset: 0, opacity: 0, translate: '0 16px' }], { duration: 500, delay: x.d, easing: EASE, fill: 'backwards' })
+            on.currentTime = x.a
+          }
+          fade(c, true)
+        }
+        fade(x.s, false)
+        later(() => x.s.remove(), calm ? 0 : 300)
+      })
+      more.dataset.offset = offset + cards.length
       const hasMore = got.more, had = extras.get(key)
       extras.set(key, { html: (had ? had.html : '') + html, offset: more.dataset.offset, done: !hasMore })
-      pics(list); reveal(list, true); pointerFx(list)
+      pics(list); reveal(list); pointerFx(list)
       if (hasMore) unfold()
       else {
         b.removeAttribute('aria-busy')

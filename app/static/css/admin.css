@@ -3,15 +3,14 @@
   .adm .veil { --veil-h: 72px; }
   #av { display: block; min-height: 100vh; margin-left: 236px; padding: 30px 40px 120px; transition: margin-left var(--t-soft) var(--spring-soft); }
   .adm.narrow #av { margin-left: 100px; }
-  /* changing page (admin.js render): the old page fades out, a light blue spinner fills a slow wait, the new page fades in.
-     Opacity, translate and rotate only, so it all runs on the compositor */
+  /* changing page (admin.js render): the old page stays while the next one loads, dims (as a list waiting does) when a
+     light blue spinner fills a slow wait, and fades out once the next page is there, which fades in (--ad: 90 ms after
+     the old one has begun to go). Opacity, translate and rotate only, so it all runs on the compositor */
   .adm { --av-left: 236px; }
   .adm.narrow { --av-left: 100px; }
+  #av.av-wait { opacity: .5; transition: opacity var(--t-std) var(--ease-fade); }
   #av.av-leave { animation: av-leave .18s var(--ease-fade) forwards; pointer-events: none; }
-  #av.av-enter { animation: av-enter .34s var(--ease-out) backwards; }
-  /* the blocks of a page (reveal in admin.js) rise in a little quicker than on the site: all of a page is in within
-     about 0.6 s (they are timed by their place, the lowest on screen 0.27 s after the top) */
-  .adm [data-in].in { animation-duration: .5s; }
+  #av.av-enter { animation: av-enter .34s var(--ease-out) var(--ad, 0ms) backwards; }
   @keyframes av-leave { to { opacity: 0; translate: 0 -8px; } }
   @keyframes av-enter { from { opacity: 0; translate: 0 8px; } }
   .av-load { position: fixed; z-index: 5; top: 0; bottom: 0; left: var(--av-left); right: 0; display: grid; place-items: center; pointer-events: none; transition: left var(--t-soft) var(--spring-soft); }
